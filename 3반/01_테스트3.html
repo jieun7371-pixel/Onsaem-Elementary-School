@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>멍멍 라이프 - 강아지 키우기</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 강아지 애니메이션 */
+        @keyframes breathe {
+            0%, 100% { transform: scaleY(1) translateY(0); }
+            50% { transform: scaleY(1.03) translateY(-3px); }
+        }
+        @keyframes happyJump {
+            0%, 100% { transform: translateY(0) scale(1); }
+            30% { transform: translateY(-28px) scale(1.06, 0.94); }
+            60% { transform: translateY(-6px) scale(0.96, 1.04); }
+        }
+        @keyframes wagTail {
+            0%, 100% { transform: rotate(-15deg); }
+            50% { transform: rotate(25deg); }
+        }
+        @keyframes eatBounce {
+            0%, 100% { transform: rotate(0deg) translateY(0); }
+            25% { transform: rotate(-6deg) translateY(4px); }
+            75% { transform: rotate(6deg) translateY(4px); }
+        }
+        @keyframes sleepFloat {
+            0%, 100% { opacity: 0.4; transform: translateY(0) scale(0.9); }
+            50% { opacity: 1; transform: translateY(-16px) scale(1.1); }
+        }
+        @keyframes walkStep {
+            0%, 100% { transform: translateY(0) rotate(-3deg); }
+            50% { transform: translateY(-10px) rotate(3deg); }
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-48px) scale(1.2); }
+        }
+        .dog-idle {
+            animation: breathe 2.8s ease-in-out infinite;
+            transform-origin: bottom center;
+        }
+        .dog-happy {
+            animation: happyJump 0.55s ease-in-out 2;
+            transform-origin: bottom center;
+        }
+        .dog-eat {
+            animation: eatBounce 0.4s ease-in-out 3;
+            transform-origin: bottom center;
+        }
+        .dog-walk {
+            animation: walkStep 0.35s ease-in-out infinite;
+            transform-origin: bottom center;
+        }
+        .tail-wag {
+            animation: wagTail 0.45s ease-in-out infinite;
+            transform-origin: 18% 72%;
+        }
+        .tail-wag-fast {
+            animation: wagTail 0.18s ease-in-out infinite;
+            transform-origin: 18% 72%;
+        }
+        .zzz {
+            animation: sleepFloat 2s ease-in-out infinite;
+        }
+        .float-particle {
+            animation: floatUp 1s ease-out forwards;
+            pointer-events: none;
+        }
+        .btn-game {
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        .btn-game:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.15) !important;
+        }
+        /* 스크롤바 숨김 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-amber-50 min-h-screen flex flex-col items-center justify-center p-2 sm:p-4 text-stone-800">
+
+    <!-- 메인 앱 컨테이너 -->
+    <div id="app" class="w-full max-w-md bg-white rounded-3xl shadow-2xl border-4 border-amber-200 overflow-hidden flex flex-col relative min-h-[640px] max-h-[95vh]">
+
+        <!-- 1. 품종 선택 화면 -->
+        <div id="select-screen" class="flex-1 flex flex-col p-5 overflow-y-auto no-scrollbar">
+            <div class="text-center mb-4">
+                <div class="inline-block bg-amber-100 text-amber-700 px-3 py-1 rounded-full text-xs font-bold mb-2">
+                    나만의 반려견 육성 시뮬레이터
+                </div>
+                <h1 class="font-jua text-3xl text-amber-600 tracking-wide">🐾 멍멍 라이프</h1>
+                <p class="text-sm text-stone-500 mt-1">함께할 강아지 친구를 선택하세요.<br>품종마다 좋아하는 것과 키우는 방법이 달라요!</p>
+            </div>
+
+            <div id="breed-list" class="grid grid-cols-1 gap-3 mb-4">
+                <!-- JS로 품종 카드 렌더링 -->
+            </div>
+
+            <!-- 이름 입력 모달/영역 -->
+            <div id="name-box" class="hidden bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 mt-auto">
+                <label class="block text-sm font-bold text-amber-800 mb-2">강아지 이름을 지어주세요</label>
+                <div class="flex gap-2">
+                    <input id="dog-name-input" type="text" maxlength="8" placeholder="예: 초코, 보리, 뭉치"
+                        class="flex-1 px-3 py-2 rounded-xl border-2 border-amber-300 focus:outline-none focus:border-amber-500 text-sm font-bold bg-white">
+                    <button id="start-game-btn"
+                        class="btn-game bg-amber-500 hover:bg-amber-600 text-white font-jua text-lg px-5 py-2 rounded-xl shadow-[0_4px_0_#b45309]">
+                        입양하기
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. 메인 게임 화면 -->
+        <div id="game-screen" class="hidden flex-1 flex flex-col relative">
+            <!-- 상단 정보 바 -->
+            <header class="bg-amber-100/90 px-4 py-3 flex items-center justify-between border-b-2 border-amber-200">
+                <div class="flex items-center gap-2">
+                    <div class="w-10 h-10 rounded-full bg-white border-2 border-amber-300 flex items-center justify-center text-xl shadow-sm" id="header-breed-icon">🐶</div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span id="hud-name" class="font-jua text-lg text-stone-800 leading-none">초코</span>
+                            <span id="hud-level" class="text-[11px] bg-amber-500 text-white font-bold px-2 py-0.5 rounded-full">Lv.1</span>
+                        </div>
+                        <div class="text-xs text-stone-500 font-medium mt-0.5">
+                            <span id="hud-breed">웰시코기</span> · <span id="hud-day">1일차</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="bg-white border-2 border-amber-300 rounded-full px-3 py-1 flex items-center gap-1 shadow-sm">
+                        <span class="text-sm">🪙</span>
+                        <span id="hud-coins" class="font-bold text-amber-700 text-sm">100</span>
+                    </div>
+                    <button id="sound-toggle-btn" class="w-8 h-8 rounded-full bg-white border border-amber-300 flex items-center justify-center text-sm shadow-sm" title="소리 켜기/끄기">🔊</button>
+                    <button id="reset-btn" class="w-8 h-8 rounded-full bg-white border border-rose-200 flex items-center justify-center text-sm shadow-sm text-rose-500" title="새로 시작">↺</button>
+                </div>
+            </header>
+
+            <!-- 품종별 육성 팁 배너 -->
+            <div id="breed-tip-bar" class="bg-sky-50 border-b border-sky-100 px-4 py-1.5 flex items-center gap-2 text-xs text-sky-800">
+                <span class="font-bold shrink-0">💡 특징</span>
+                <span id="breed-tip-text" class="truncate">산책을 매우 좋아해요!</span>
+            </div>
+
+            <!-- 상태 게이지 바 -->
+            <div class="grid grid-cols-4 gap-2 px-4 py-2.5 bg-white border-b border-amber-100">
+                <div class="flex flex-col gap-1">
+                    <div class="flex justify-between text-[11px] font-bold text-stone-600">
+                        <span>🍚 배부름</span>
+                        <span id="val-hunger">80</span>
+                    </div>
+                    <div class="h-2.5 bg-stone-200 rounded-full overflow-hidden">
+                        <div id="bar-hunger" class="h-full bg-orange-400 rounded-full transition-all duration-300" style="width: 80%"></div>
+                    </div>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <div class="flex justify-between text-[11px] font-bold text-stone-600">
+                        <span>💖 행복</span>
+                        <span id="val-happiness">80</span>
+                    </div>
+                    <div class="h-2.5 bg-stone-200 rounded-full overflow-hidden">
+                        <div id="bar-happiness" class="h-full bg-pink-400 rounded-full transition-all duration-300" style="width: 80%"></div>
+                    </div>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <div class="flex justify-between text-[11px] font-bold text-stone-600">
+                        <span>⚡ 에너지</span>
+                        <span id="val-energy">80</span>
+                    </div>
+                    <div class="h-2.5 bg-stone-200 rounded-full overflow-hidden">
+                        <div id="bar-energy" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 80%"></div>
+                    </div>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <div class="flex justify-between text-[11px] font-bold text-stone-600">
+                        <span>🛁 청결</span>
+                        <span id="val-clean">80</span>
+                    </div>
+                    <div class="h-2.5 bg-stone-200 rounded-full overflow-hidden">
+                        <div id="bar-clean" class="h-full bg-sky-400 rounded-full transition-all duration-300" style="width: 80%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 중앙 방 / 캔버스 영역 -->
+            <div id="stage-area" class="relative flex-1 min-h-[260px] bg-gradient-to-b from-sky-100 via-amber-50 to-amber-200/70 flex flex-col items-center justify-end overflow-hidden cursor-pointer">
+                <!-- 배경 창문 / 구름 장식 -->
+                <div class="absolute top-4 left-6 w-20 h-20 bg-white/70 rounded-xl border-4 border-amber-200/80 grid grid-cols-2 grid-rows-2 overflow-hidden shadow-inner">
+                    <div class="border-r-2 border-b-2 border-amber-200/60 bg-sky-200/60"></div>
+                    <div class="border-b-2 border-amber-200/60 bg-sky-200/60"></div>
+                    <div class="border-r-2 border-amber-200/60 bg-sky-100/60"></div>
+                    <div class="bg-sky-100/60"></div>
+                </div>
+                <!-- 시계/시간 표시 -->
+                <div id="room-mood-badge" class="absolute top-4 right-4 bg-white/80 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-amber-800 shadow-sm border border-amber-200">
+                    기분: 신남!
+                </div>
+                <!-- 경험치 바 (작게 하단) -->
+                <div class="absolute top-12 right-4 w-24">
+                    <div class="text-[10px] text-right font-bold text-amber-700 mb-0.5">EXP <span id="hud-exp">0/100</span></div>
+                    <div class="h-1.5 bg-white/80 rounded-full overflow-hidden border border-amber-200">
+                        <div id="bar-exp" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- 파티클 레이어 -->
+                <div id="particle-layer" class="absolute inset-0 pointer-events-none"></div>
+
+                <!-- 말풍선 -->
+                <div id="speech-bubble" class="opacity-0 transition-opacity duration-300 mb-2 bg-white px-4 py-1.5 rounded-2xl shadow-md border-2 border-amber-200 text-sm font-bold text-stone-700 relative">
+                    <span id="speech-text">멍멍!</span>
+                    <div class="w-3 h-3 bg-white border-r-2 border-b-2 border-amber-200 rotate-45 absolute -bottom-1.5 left-1/2 -translate-x-1/2"></div>
+                </div>
+
+                <!-- 강아지 SVG 컨테이너 -->
+                <div id="dog-container" class="relative z-10 mb-5 flex flex-col items-center">
+                    <div id="sleep-zzz" class="hidden absolute -top-8 right-2 font-jua text-2xl text-indigo-500 zzz">Zzz</div>
+                    <div id="dirty-flies" class="hidden absolute top-4 -left-4 text-lg">💩</div>
+                    <div id="dog-svg-wrapper" class="dog-idle w-44 h-44 flex items-center justify-center">
+                        <!-- JS로 품종별 SVG 삽입 -->
+                    </div>
+                    <!-- 그림자 -->
+                    <div class="w-32 h-5 bg-amber-900/15 rounded-full -mt-4 blur-[1px]"></div>
+                </div>
+
+                <!-- 바닥 러그 -->
+                <div class="w-full h-14 bg-amber-300/60 border-t-4 border-amber-300/80 flex items-center justify-center">
+                    <div class="w-56 h-8 bg-rose-200/70 rounded-full border-2 border-rose-300/60"></div>
+                </div>
+
+                <!-- 산책 미니게임 오버레이 -->
+                <div id="walk-overlay" class="hidden absolute inset-0 bg-gradient-to-b from-sky-300 via-sky-100 to-emerald-300 z-30 flex flex-col justify-between p-4">
+                    <div class="flex justify-between items-center bg-white/85 rounded-2xl px-4 py-2 shadow">
+                        <div class="font-jua text-emerald-700 text-lg">🌳 공원 산책 중!</div>
+                        <div class="flex gap-3 text-sm font-bold">
+                            <span class="text-amber-600">🪙 <span id="walk-coins">0</span></span>
+                            <span class="text-sky-600">⏱ <span id="walk-time">12</span>s</span>
+                        </div>
+                    </div>
+                    <div id="walk-area" class="relative flex-1 my-2 overflow-hidden rounded-2xl border-2 border-emerald-400/50 bg-emerald-200/40">
+                        <div class="text-center text-xs font-bold text-emerald-800/80 mt-2 bg-white/60 inline-block px-3 py-1 rounded-full mx-auto absolute left-1/2 -translate-x-1/2">
+                            화면에 나타나는 간식·동전을 터치하세요!
+                        </div>
+                    </div>
+                    <div class="flex justify-center">
+                        <button id="walk-end-btn" class="btn-game bg-emerald-600 text-white font-jua px-6 py-2 rounded-xl shadow-[0_3px_0_#065f46] text-sm">
+                            산책 마무리하기
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 밥 주기 선택 팝업 -->
+                <div id="food-menu" class="hidden absolute inset-x-3 bottom-3 bg-white/95 backdrop-blur rounded-2xl shadow-xl border-2 border-amber-300 p-3 z-20">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-jua text-amber-700">🍚 무엇을 줄까요?</span>
+                        <button onclick="closeSubMenus()" class="text-xs font-bold text-stone-400 hover:text-stone-600 px-2 py-1">닫기 ✕</button>
+                    </div>
+                    <div id="food-list" class="grid grid-cols-3 gap-2">
+                        <!-- JS 렌더링 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 액션 버튼 바 -->
+            <footer class="bg-white p-3 border-t-2 border-amber-200 grid grid-cols-4 gap-2">
+                <button id="btn-feed" class="btn-game flex flex-col items-center justify-center bg-orange-100 hover:bg-orange-200 border-2 border-orange-300 rounded-2xl py-2.5 shadow-[0_4px_0_#fdba74]">
+                    <span class="text-2xl leading-none mb-1">🍚</span>
+                    <span class="font-jua text-xs text-orange-800">밥 주기</span>
+                </button>
+                <button id="btn-walk" class="btn-game flex flex-col items-center justify-center bg-emerald-100 hover:bg-emerald-200 border-2 border-emerald-300 rounded-2xl py-2.5 shadow-[0_4px_0_#6ee7b7]">
+                    <span class="text-2xl leading-none mb-1">🦮</span>
+                    <span class="font-jua text-xs text-emerald-800">산책하기</span>
+                </button>
+                <button id="btn-play" class="btn-game flex flex-col items-center justify-center bg-pink-100 hover:bg-pink-200 border-2 border-pink-300 rounded-2xl py-2.5 shadow-[0_4px_0_#f9a8d4]">
+                    <span class="text-2xl leading-none mb-1">🎾</span>
+                    <span class="font-jua text-xs text-pink-800">놀아주기</span>
+                </button>
+                <button id="btn-bath" class="btn-game flex flex-col items-center justify-center bg-sky-100 hover:bg-sky-200 border-2 border-sky-300 rounded-2xl py-2.5 shadow-[0_4px_0_#7dd3fc]">
+                    <span class="text-2xl leading-none mb-1">🛁</span>
+                    <span class="font-jua text-xs text-sky-800">목욕하기</span>
+                </button>
+                <button id="btn-sleep" class="btn-game col-span-2 flex items-center justify-center gap-2 bg-indigo-100 hover:bg-indigo-200 border-2 border-indigo-300 rounded-2xl py-2 shadow-[0_4px_0_#a5b4fc]">
+                    <span class="text-lg">💤</span>
+                    <span id="sleep-btn-text" class="font-jua text-sm text-indigo-800">낮잠 재우기</span>
+                </button>
+                <button id="btn-guide" class="btn-game col-span-2 flex items-center justify-center gap-2 bg-amber-100 hover:bg-amber-200 border-2 border-amber-300 rounded-2xl py-2 shadow-[0_4px_0_#fcd34d]">
+                    <span class="text-lg">📖</span>
+                    <span class="font-jua text-sm text-amber-800">육성 가이드</span>
+                </button>
+            </footer>
+        </div>
+
+        <!-- 커스텀 알림/가이드 모달 (alert 대체) -->
+        <div id="modal-overlay" class="hidden absolute inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-3xl p-5 w-full max-w-xs border-4 border-amber-200 shadow-2xl text-center">
+                <div id="modal-icon" class="text-4xl mb-2">📖</div>
+                <h3 id="modal-title" class="font-jua text-xl text-amber-700 mb-2">육성 가이드</h3>
+                <div id="modal-body" class="text-sm text-stone-600 leading-relaxed mb-4 text-left bg-amber-50 p-3 rounded-xl border border-amber-100"></div>
+                <div id="modal-actions" class="flex gap-2 justify-center">
+                    <button id="modal-close-btn" class="btn-game bg-amber-500 text-white font-jua px-6 py-2 rounded-xl shadow-[0_3px_0_#b45309]">확인</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 품종별 데이터 및 고유 육성 규칙 정의
+         */
+        const BREEDS = {
+            corgi: {
+                id: 'corgi',
+                name: '웰시코기',
+                icon: '🦊',
+                tagline: '산책과 먹성을 사랑하는 짧은 다리 귀염둥이',
+                color: '#E09F56',
+                secondaryColor: '#FFF8E7',
+                earColor: '#C87D32',
+                tip: '식탐이 많아 배부름이 빨리 줄지만, 산책을 좋아해 보상과 행복도가 높아요!',
+                favFood: 'meat',
+                hungerDecay: 1.45,
+                happinessDecay: 1.0,
+                energyDecay: 1.1,
+                cleanDecay: 1.0,
+                walkBonus: 1.5,
+                playBonus: 1.1,
+                bathPenalty: 0
+            },
+            poodle: {
+                id: 'poodle',
+                name: '토이푸들',
+                icon: '🐩',
+                tagline: '청결과 애정 표현이 중요한 똑똑한 곱슬머리',
+                color: '#8D5B4C',
+                secondaryColor: '#A67262',
+                earColor: '#6D4235',
+                tip: '청결에 예민해 자주 목욕시켜야 해요. 대신 놀아주면 경험치와 행복이 쑥쑥!',
+                favFood: 'cookie',
+                hungerDecay: 0.9,
+                happinessDecay: 1.25,
+                energyDecay: 0.95,
+                cleanDecay: 1.5,
+                walkBonus: 1.0,
+                playBonus: 1.5,
+                bathPenalty: 0
+            },
+            retriever: {
+                id: 'retriever',
+                name: '골든리트리버',
+                icon: '🐕',
+                tagline: '에너지가 넘치고 사람을 잘 따르는 천사견',
+                color: '#EAB354',
+                secondaryColor: '#FDE6B8',
+                earColor: '#D49435',
+                tip: '활동량이 많아 에너지가 빨리 닳지만, 산책과 놀이로 친밀도가 엄청 빨리 올라요!',
+                favFood: 'meat',
+                hungerDecay: 1.25,
+                happinessDecay: 0.9,
+                energyDecay: 1.4,
+                cleanDecay: 1.1,
+                walkBonus: 1.4,
+                playBonus: 1.3,
+                bathPenalty: 0
+            },
+            shiba: {
+                id: 'shiba',
+                name: '시바이누',
+                icon: '🐕‍🦺',
+                tagline: '독립적이고 깔끔한 매력의 도도한 댕댕이',
+                color: '#D98236',
+                secondaryColor: '#FAF3E6',
+                earColor: '#B86522',
+                tip: '스스로 잘 지내서 배고픔/에너지 소모가 적어요. 하지만 목욕을 싫어해 행복이 조금 떨어져요!',
+                favFood: 'kibble',
+                hungerDecay: 0.85,
+                happinessDecay: 1.15,
+                energyDecay: 0.8,
+                cleanDecay: 0.75,
+                walkBonus: 1.2,
+                playBonus: 1.0,
+                bathPenalty: 8
+            }
+        };
+
+        /**
+         * 먹이 목록
+         */
+        const FOODS = [
+            { id: 'kibble', name: '기본 사료', icon: '🥣', cost: 0, hunger: 22, happiness: 5, exp: 8 },
+            { id: 'cookie', name: '수제 간식', icon: '🍪', cost: 15, hunger: 14, happiness: 22, exp: 14 },
+            { id: 'meat', name: '특선 고기', icon: '🍖', cost: 30, hunger: 40, happiness: 18, exp: 20 }
+        ];
+
+        /**
+         * 게임 상태 객체
+         */
+        let state = {
+            breedId: null,
+            name: '',
+            day: 1,
+            level: 1,
+            exp: 0,
+            coins: 100,
+            hunger: 80,
+            happiness: 80,
+            energy: 85,
+            clean: 85,
+            isSleeping: false,
+            soundOn: true
+        };
+
+        let selectedBreedId = 'corgi';
+        let gameTimer = null;
+        let walkInterval = null;
+        let walkSpawnInterval = null;
+        let walkTimeLeft = 12;
+        let walkEarnedCoins = 0;
+
+        /**
+         * Tone.js 간단 효과음 생성기
+         */
+        let synth = null;
+        function playSound(type) {
+            if (!state.soundOn) return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                if (!synth) synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                const now = Tone.now();
+                if (type === 'click') {
+                    synth.triggerAttackRelease('C5', '0.06', now);
+                } else if (type === 'eat') {
+                    synth.triggerAttackRelease('E4', '0.08', now);
+                    synth.triggerAttackRelease('G4', '0.08', now + 0.1);
+                    synth.triggerAttackRelease('C5', '0.1', now + 0.2);
+                } else if (type === 'happy') {
+                    synth.triggerAttackRelease('G4', '0.08', now);
+                    synth.triggerAttackRelease('B4', '0.08', now + 0.08);
+                    synth.triggerAttackRelease('D5', '0.15', now + 0.16);
+                } else if (type === 'coin') {
+                    synth.triggerAttackRelease('B5', '0.06', now);
+                    synth.triggerAttackRelease('E6', '0.12', now + 0.07);
+                } else if (type === 'levelup') {
+                    synth.triggerAttackRelease('C5', '0.1', now);
+                    synth.triggerAttackRelease('E5', '0.1', now + 0.1);
+                    synth.triggerAttackRelease('G5', '0.1', now + 0.2);
+                    synth.triggerAttackRelease('C6', '0.3', now + 0.3);
+                } else if (type === 'bath') {
+                    synth.triggerAttackRelease('A4', '0.08', now);
+                    synth.triggerAttackRelease('C5', '0.08', now + 0.09);
+                }
+            } catch (e) {
+                // 오디오 오류 무시
+            }
+        }
+
+        /**
+         * 품종별 SVG 일러스트 생성
+         */
+        function getDogSVG(breedId, isSleeping = false) {
+            const b = BREEDS[breedId] || BREEDS.corgi;
+            const eyes = isSleeping
+                ? `<path d="M72 82 Q78 88 84 82" stroke="#3b2f2f" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                   <path d="M116 82 Q122 88 128 82" stroke="#3b2f2f" stroke-width="3.5" fill="none" stroke-linecap="round"/>`
+                : `<circle cx="78" cy="80" r="6" fill="#2d2424"/>
+                   <circle cx="80" cy="78" r="2" fill="#fff"/>
+                   <circle cx="122" cy="80" r="6" fill="#2d2424"/>
+                   <circle cx="124" cy="78" r="2" fill="#fff"/>`;
+
+            if (breedId === 'corgi') {
+                return `
+                <svg viewBox="0 0 200 180" class="w-full h-full drop-shadow-md">
+                    <!-- 꼬리 -->
+                    <ellipse class="tail-wag" cx="44" cy="128" rx="14" ry="8" fill="${b.color}" />
+                    <!-- 몸통 -->
+                    <rect x="46" y="102" width="108" height="48" rx="24" fill="${b.color}" />
+                    <ellipse cx="100" cy="134" rx="38" ry="14" fill="${b.secondaryColor}" />
+                    <!-- 짧은 다리 -->
+                    <rect x="60" y="140" width="16" height="22" rx="8" fill="${b.secondaryColor}" />
+                    <rect x="124" y="140" width="16" height="22" rx="8" fill="${b.secondaryColor}" />
+                    <!-- 귀 (큼) -->
+                    <ellipse cx="64" cy="46" rx="14" ry="26" transform="rotate(-18 64 46)" fill="${b.earColor}" />
+                    <ellipse cx="64" cy="48" rx="7" ry="16" transform="rotate(-18 64 48)" fill="#f7b7a3" />
+                    <ellipse cx="136" cy="46" rx="14" ry="26" transform="rotate(18 136 46)" fill="${b.earColor}" />
+                    <ellipse cx="136" cy="48" rx="7" ry="16" transform="rotate(18 136 48)" fill="#f7b7a3" />
+                    <!-- 얼굴 -->
+                    <circle cx="100" cy="84" r="42" fill="${b.color}" />
+                    <ellipse cx="100" cy="96" rx="24" ry="20" fill="${b.secondaryColor}" />
+                    <path d="M94 52 L100 78 L106 52 Z" fill="${b.secondaryColor}" />
+                    ${eyes}
+                    <!-- 코 & 입 -->
+                    <ellipse cx="100" cy="92" rx="7" ry="5" fill="#2d2424" />
+                    <path d="M92 100 Q100 108 108 100" stroke="#2d2424" stroke-width="3" fill="none" stroke-linecap="round"/>
+                </svg>`;
+            }
+            if (breedId === 'poodle') {
+                return `
+                <svg viewBox="0 0 200 180" class="w-full h-full drop-shadow-md">
+                    <!-- 꼬리 -->
+                    <circle class="tail-wag" cx="42" cy="118" r="12" fill="${b.color}" />
+                    <!-- 몸통 (복슬복슬) -->
+                    <circle cx="72" cy="122" r="24" fill="${b.color}" />
+                    <circle cx="100" cy="124" r="26" fill="${b.color}" />
+                    <circle cx="128" cy="122" r="24" fill="${b.color}" />
+                    <!-- 다리 -->
+                    <rect x="64" y="138" width="16" height="24" rx="8" fill="${b.color}" />
+                    <rect x="120" y="138" width="16" height="24" rx="8" fill="${b.color}" />
+                    <!-- 귀 (처진 곱슬) -->
+                    <ellipse cx="52" cy="88" rx="16" ry="28" fill="${b.earColor}" />
+                    <ellipse cx="148" cy="88" rx="16" ry="28" fill="${b.earColor}" />
+                    <!-- 머리 곱슬 -->
+                    <circle cx="80" cy="48" r="16" fill="${b.color}" />
+                    <circle cx="100" cy="44" r="18" fill="${b.color}" />
+                    <circle cx="120" cy="48" r="16" fill="${b.color}" />
+                    <!-- 얼굴 -->
+                    <circle cx="100" cy="84" r="40" fill="${b.color}" />
+                    <ellipse cx="100" cy="96" rx="20" ry="16" fill="${b.secondaryColor}" />
+                    ${eyes}
+                    <ellipse cx="100" cy="91" rx="7" ry="5" fill="#2d2424" />
+                    <path d="M92 99 Q100 107 108 99" stroke="#2d2424" stroke-width="3" fill="none" stroke-linecap="round"/>
+                </svg>`;
+            }
+            if (breedId === 'retriever') {
+                return `
+                <svg viewBox="0 0 200 180" class="w-full h-full drop-shadow-md">
+                    <!-- 꼬리 -->
+                    <path class="tail-wag" d="M46 124 Q20 112 28 96" stroke="${b.color}" stroke-width="14" stroke-linecap="round" fill="none"/>
+                    <!-- 몸통 -->
+                    <rect x="48" y="100" width="104" height="50" rx="25" fill="${b.color}" />
+                    <ellipse cx="100" cy="134" rx="34" ry="14" fill="${b.secondaryColor}" />
+                    <!-- 다리 -->
+                    <rect x="60" y="138" width="18" height="26" rx="9" fill="${b.color}" />
+                    <rect x="122" y="138" width="18" height="26" rx="9" fill="${b.color}" />
+                    <!-- 처진 귀 -->
+                    <ellipse cx="56" cy="84" rx="14" ry="26" transform="rotate(14 56 84)" fill="${b.earColor}" />
+                    <ellipse cx="144" cy="84" rx="14" ry="26" transform="rotate(-14 144 84)" fill="${b.earColor}" />
+                    <!-- 얼굴 -->
+                    <circle cx="100" cy="82" r="42" fill="${b.color}" />
+                    <ellipse cx="100" cy="96" rx="22" ry="18" fill="${b.secondaryColor}" />
+                    ${eyes}
+                    <ellipse cx="100" cy="90" rx="8" ry="6" fill="#2d2424" />
+                    <path d="M90 100 Q100 112 110 100" stroke="#2d2424" stroke-width="3" fill="none" stroke-linecap="round"/>
+                </svg>`;
+            }
+            // shiba
+            return `
+            <svg viewBox="0 0 200 180" class="w-full h-full drop-shadow-md">
+                <!-- 말린 꼬리 -->
+                <circle class="tail-wag" cx="44" cy="112" r="16" stroke="${b.color}" stroke-width="10" fill="${b.secondaryColor}" />
+                <!-- 몸통 -->
+                <rect x="52" y="102" width="96" height="48" rx="24" fill="${b.color}" />
+                <ellipse cx="100" cy="134" rx="34" ry="14" fill="${b.secondaryColor}" />
+                <!-- 다리 -->
+                <rect x="62" y="138" width="16" height="24" rx="8" fill="${b.secondaryColor}" />
+                <rect x="122" y="138" width="16" height="24" rx="8" fill="${b.secondaryColor}" />
+                <!-- 뾰족한 귀 -->
+                <polygon points="56,70 68,30 88,60" fill="${b.earColor}" />
+                <polygon points="144,70 132,30 112,60" fill="${b.earColor}" />
+                <!-- 얼굴 -->
+                <circle cx="100" cy="84" r="40" fill="${b.color}" />
+                <!-- 시바 흰 볼 -->
+                <ellipse cx="100" cy="98" rx="32" ry="22" fill="${b.secondaryColor}" />
+                <!-- 시바 눈썹 -->
+                <ellipse cx="78" cy="67" rx="5" ry="3.5" fill="${b.secondaryColor}" />
+                <ellipse cx="122" cy="67" rx="5" ry="3.5" fill="${b.secondaryColor}" />
+                ${eyes}
+                <ellipse cx="100" cy="91" rx="7" ry="5" fill="#2d2424" />
+                <path d="M92 99 Q100 106 108 99" stroke="#2d2424" stroke-width="3" fill="none" stroke-linecap="round"/>
+            </svg>`;
+        }
+
+        /**
+         * 품종 선택 카드 렌더링
+         */
+        function renderBreedCards() {
+            const list = document.getElementById('breed-list');
+            list.innerHTML = '';
+            Object.values(BREEDS).forEach(breed => {
+                const isSelected = breed.id === selectedBreedId;
+                const card = document.createElement('button');
+                card.className = `w-full text-left p-3 rounded-2xl border-2 transition-all flex items-center gap-3 ${
+                    isSelected
+                        ? 'bg-amber-50 border-amber-500 shadow-md ring-2 ring-amber-200'
+                        : 'bg-white border-stone-200 hover:border-amber-300'
+                }`;
+                card.innerHTML = `
+                    <div class="w-16 h-16 shrink-0 bg-amber-100/60 rounded-xl flex items-center justify-center p-1">
+                        ${getDogSVG(breed.id, false)}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-jua text-lg text-stone-800">${breed.name}</span>
+                            <span class="text-sm">${breed.icon}</span>
+                        </div>
+                        <p class="text-xs text-stone-500 truncate">${breed.tagline}</p>
+                        <div class="flex flex-wrap gap-1 mt-1.5">
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-100 text-orange-700">식성 ${breed.hungerDecay > 1.2 ? '높음' : '보통'}</span>
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">산책 보상 x${breed.walkBonus}</span>
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-700">${breed.bathPenalty > 0 ? '목욕 싫어함' : '청결 ' + (breed.cleanDecay > 1.2 ? '예민' : '보통')}</span>
+                        </div>
+                    </div>
+                `;
+                card.onclick = () => {
+                    playSound('click');
+                    selectedBreedId = breed.id;
+                    renderBreedCards();
+                    document.getElementById('name-box').classList.remove('hidden');
+                    const input = document.getElementById('dog-name-input');
+                    if (!input.value.trim()) {
+                        input.placeholder = `예: ${breed.name === '웰시코기' ? '식빵이' : breed.name === '토이푸들' ? '초코' : breed.name === '골든리트리버' ? '인절미' : '시바'} `;
+                    }
+                };
+                list.appendChild(card);
+            });
+            document.getElementById('name-box').classList.remove('hidden');
+        }
+
+        /**
+         * 모달 제어 (alert 대체)
+         */
+        function showModal(icon, title, bodyHtml, onConfirm = null, showCancel = false) {
+            document.getElementById('modal-icon').textContent = icon;
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-body').innerHTML = bodyHtml;
+            const actions = document.getElementById('modal-actions');
+            actions.innerHTML = '';
+
+            if (showCancel) {
+                const cancelBtn = document.createElement('button');
+                cancelBtn.className = 'btn-game bg-stone-200 text-stone-700 font-jua px-5 py-2 rounded-xl shadow-[0_3px_0_#a8a29e]';
+                cancelBtn.textContent = '취소';
+                cancelBtn.onclick = () => closeModal();
+                actions.appendChild(cancelBtn);
+            }
+            const okBtn = document.createElement('button');
+            okBtn.className = 'btn-game bg-amber-500 text-white font-jua px-6 py-2 rounded-xl shadow-[0_3px_0_#b45309]';
+            okBtn.textContent = '확인';
+            okBtn.onclick = () => {
+                closeModal();
+                if (onConfirm) onConfirm();
+            };
+            actions.appendChild(okBtn);
+            document.getElementById('modal-overlay').classList.remove('hidden');
+        }
+        function closeModal() {
+            document.getElementById('modal-overlay').classList.add('hidden');
+        }
+
+        /**
+         * 말풍선 및 파티클 효과
+         */
+        let speechTimer = null;
+        function say(text) {
+            const bubble = document.getElementById('speech-bubble');
+            document.getElementById('speech-text').textContent = text;
+            bubble.classList.remove('opacity-0');
+            clearTimeout(speechTimer);
+            speechTimer = setTimeout(() => bubble.classList.add('opacity-0'), 2200);
+        }
+
+        function spawnParticle(emoji) {
+            const layer = document.getElementById('particle-layer');
+            for (let i = 0; i < 4; i++) {
+                const el = document.createElement('div');
+                el.textContent = emoji;
+                el.className = 'float-particle absolute text-2xl';
+                el.style.left = `${35 + Math.random() * 30}%`;
+                el.style.top = `${40 + Math.random() * 15}%`;
+                el.style.animationDelay = `${i * 0.08}s`;
+                layer.appendChild(el);
+                setTimeout(() => el.remove(), 1100);
+            }
+        }
+
+        function triggerDogAnim(cls, ms = 1100) {
+            const wrap = document.getElementById('dog-svg-wrapper');
+            wrap.classList.remove('dog-idle', 'dog-happy', 'dog-eat', 'dog-walk');
+            void wrap.offsetWidth; // reflow
+            wrap.classList.add(cls);
+            setTimeout(() => {
+                if (!state.isSleeping) {
+                    wrap.classList.remove(cls);
+                    wrap.classList.add('dog-idle');
+                }
+            }, ms);
+        }
+
+        /**
+         * 수치 보정 및 경험치/레벨업 처리
+         */
+        function clamp(val) {
+            return Math.max(0, Math.min(100, Math.round(val)));
+        }
+
+        function addExp(amount) {
+            state.exp += amount;
+            const need = state.level * 100;
+            if (state.exp >= need) {
+                state.exp -= need;
+                state.level += 1;
+                state.coins += 50;
+                playSound('levelup');
+                spawnParticle('🎉');
+                showModal('🎉', '레벨 업!', `축하해요! <b>${state.name}</b>가 <b>Lv.${state.level}</b>이 되었어요!<br>보상으로 <b>🪙 50</b>을 받았습니다.`);
+            }
+        }
+
+        /**
+         * UI 전체 업데이트
+         */
+        function updateUI() {
+            const b = BREEDS[state.breedId];
+            if (!b) return;
+
+            document.getElementById('header-breed-icon').textContent = b.icon;
+            document.getElementById('hud-name').textContent = state.name;
+            document.getElementById('hud-breed').textContent = b.name;
+            document.getElementById('hud-level').textContent = `Lv.${state.level}`;
+            document.getElementById('hud-day').textContent = `${state.day}일차`;
+            document.getElementById('hud-coins').textContent = state.coins;
+            document.getElementById('breed-tip-text').textContent = b.tip;
+
+            const need = state.level * 100;
+            document.getElementById('hud-exp').textContent = `${state.exp}/${need}`;
+            document.getElementById('bar-exp').style.width = `${(state.exp / need) * 100}%`;
+
+            // 게이지 업데이트
+            ['hunger', 'happiness', 'energy', 'clean'].forEach(key => {
+                const v = Math.round(state[key]);
+                document.getElementById(`val-${key}`).textContent = v;
+                const bar = document.getElementById(`bar-${key}`);
+                bar.style.width = `${v}%`;
+                if (v < 25) bar.classList.add('animate-pulse');
+                else bar.classList.remove('animate-pulse');
+            });
+
+            // 강아지 상태 표시
+            document.getElementById('dog-svg-wrapper').innerHTML = getDogSVG(state.breedId, state.isSleeping);
+            document.getElementById('sleep-zzz').classList.toggle('hidden', !state.isSleeping);
+            document.getElementById('dirty-flies').classList.toggle('hidden', state.clean > 35);
+            document.getElementById('sleep-btn-text').textContent = state.isSleeping ? '깨우기' : '낮잠 재우기';
+
+            // 기분 배지
+            const avg = (state.hunger + state.happiness + state.energy + state.clean) / 4;
+            let mood = '기분: 신남! 😄';
+            if (state.isSleeping) mood = '기분: 새근새근 😴';
+            else if (state.clean < 30) mood = '기분: 찝찝해요 🛁';
+            else if (state.hunger < 30) mood = '기분: 배고파요 🍚';
+            else if (state.energy < 25) mood = '기분: 졸려요 💤';
+            else if (avg < 50) mood = '기분: 심심해요 🥺';
+            document.getElementById('room-mood-badge').textContent = mood;
+
+            saveGame();
+        }
+
+        /**
+         * 먹이 메뉴 렌더링 및 서브메뉴 닫기
+         */
+        function closeSubMenus() {
+            document.getElementById('food-menu').classList.add('hidden');
+        }
+
+        function renderFoodMenu() {
+            const b = BREEDS[state.breedId];
+            const list = document.getElementById('food-list');
+            list.innerHTML = '';
+            FOODS.forEach(food => {
+                const isFav = food.id === b.favFood;
+                const btn = document.createElement('button');
+                btn.className = `btn-game p-2 rounded-xl border-2 flex flex-col items-center ${
+                    isFav ? 'bg-amber-50 border-amber-400' : 'bg-stone-50 border-stone-200'
+                }`;
+                btn.innerHTML = `
+                    <div class="relative text-2xl">${food.icon}${isFav ? '<span class="absolute -top-1 -right-3 text-[10px] bg-rose-500 text-white px-1 rounded-full">선호</span>' : ''}</div>
+                    <div class="font-bold text-xs mt-1">${food.name}</div>
+                    <div class="text-[11px] font-bold ${food.cost === 0 ? 'text-emerald-600' : 'text-amber-600'}">${food.cost === 0 ? '무료' : '🪙 ' + food.cost}</div>
+                `;
+                btn.onclick = () => giveFood(food);
+                list.appendChild(btn);
+            });
+        }
+
+        function giveFood(food) {
+            if (state.isSleeping) {
+                say('쿨쿨... 먼저 깨워주세요!');
+                return;
+            }
+            if (state.coins < food.cost) {
+                playSound('click');
+                showModal('🪙', '코인이 부족해요', '산책을 나가서 동전과 간식을 모아보세요!');
+                return;
+            }
+            const b = BREEDS[state.breedId];
+            const isFav = food.id === b.favFood;
+            state.coins -= food.cost;
+            state.hunger = clamp(state.hunger + food.hunger * (isFav ? 1.25 : 1));
+            state.happiness = clamp(state.happiness + food.happiness * (isFav ? 1.5 : 1));
+            state.clean = clamp(state.clean - 3);
+            addExp(isFav ? Math.round(food.exp * 1.4) : food.exp);
+            closeSubMenus();
+            playSound('eat');
+            triggerDogAnim('dog-eat', 1200);
+            spawnParticle(isFav ? '💖' : '✨');
+            say(isFav ? `우와! 제일 좋아하는 ${food.name}다! 멍!` : '냠냠! 맛있어요!');
+            updateUI();
+        }
+
+        /**
+         * 산책 미니게임
+         */
+        function startWalk() {
+            if (state.isSleeping) {
+                say('자는 중이에요! 깨우고 나가요.');
+                return;
+            }
+            if (state.energy < 20) {
+                showModal('💤', '에너지가 부족해요', '강아지가 너무 피곤해 보여요.<br>낮잠을 재워서 에너지를 회복시켜 주세요!');
+                return;
+            }
+            closeSubMenus();
+            walkTimeLeft = 12;
+            walkEarnedCoins = 0;
+            document.getElementById('walk-time').textContent = walkTimeLeft;
+            document.getElementById('walk-coins').textContent = 0;
+            document.getElementById('walk-overlay').classList.remove('hidden');
+
+            const area = document.getElementById('walk-area');
+            // 기존 아이템 제거
+            area.querySelectorAll('.walk-item').forEach(el => el.remove());
+
+            walkSpawnInterval = setInterval(() => {
+                const item = document.createElement('button');
+                const isCoin = Math.random() < 0.65;
+                item.textContent = isCoin ? '🪙' : (Math.random() < 0.5 ? '🦴' : '⭐');
+                item.className = 'walk-item absolute text-3xl transition-transform active:scale-125 p-2';
+                item.style.left = `${10 + Math.random() * 75}%`;
+                item.style.top = `${18 + Math.random() * 62}%`;
+                item.onclick = () => {
+                    playSound('coin');
+                    const gain = isCoin ? 5 : 8;
+                    walkEarnedCoins += gain;
+                    document.getElementById('walk-coins').textContent = walkEarnedCoins;
+                    item.remove();
+                };
+                area.appendChild(item);
+                setTimeout(() => item.remove(), 1800);
+            }, 650);
+
+            walkInterval = setInterval(() => {
+                walkTimeLeft -= 1;
+                document.getElementById('walk-time').textContent = walkTimeLeft;
+                if (walkTimeLeft <= 0) finishWalk();
+            }, 1000);
+        }
+
+        function finishWalk() {
+            clearInterval(walkInterval);
+            clearInterval(walkSpawnInterval);
+            document.getElementById('walk-overlay').classList.add('hidden');
+
+            const b = BREEDS[state.breedId];
+            const bonusCoins = Math.round((10 + walkEarnedCoins) * b.walkBonus);
+            state.coins += bonusCoins;
+            state.energy = clamp(state.energy - 22);
+            state.hunger = clamp(state.hunger - 12);
+            state.clean = clamp(state.clean - 15);
+            state.happiness = clamp(state.happiness + 20 * b.walkBonus);
+            addExp(Math.round(25 * b.walkBonus));
+            playSound('happy');
+            triggerDogAnim('dog-happy', 1100);
+            spawnParticle('🌿');
+            say(`산책 최고였어요! 🪙 ${bonusCoins} 획득!`);
+            updateUI();
+        }
+
+        /**
+         * 게임 루프 (시간 경과에 따른 상태 변화)
+         */
+        let tickCount = 0;
+        function startGameLoop() {
+            if (gameTimer) clearInterval(gameTimer);
+            gameTimer = setInterval(() => {
+                const b = BREEDS[state.breedId];
+                if (!b) return;
+
+                if (state.isSleeping) {
+                    state.energy = clamp(state.energy + 6);
+                    state.hunger = clamp(state.hunger - 0.8 * b.hungerDecay);
+                    if (state.energy >= 100) {
+                        state.isSleeping = false;
+                        say('개운하게 잘 잤다! 멍!');
+                    }
+                } else {
+                    state.hunger = clamp(state.hunger - 1.1 * b.hungerDecay);
+                    state.happiness = clamp(state.happiness - 0.9 * b.happinessDecay);
+                    state.energy = clamp(state.energy - 0.8 * b.energyDecay);
+                    state.clean = clamp(state.clean - 0.7 * b.cleanDecay);
+                }
+
+                tickCount += 1;
+                if (tickCount >= 18) { // 일정 시간마다 하루 경과
+                    tickCount = 0;
+                    state.day += 1;
+                }
+                updateUI();
+            }, 3000);
+        }
+
+        /**
+         * 로컬 저장 및 불러오기
+         */
+        const SAVE_KEY = 'puppy_life_save_v1';
+        function saveGame() {
+            try {
+                localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+            } catch (e) {}
+        }
+        function loadGame() {
+            try {
+                const raw = localStorage.getItem(SAVE_KEY);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.breedId && BREEDS[parsed.breedId]) {
+                    state = { ...state, ...parsed };
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        function enterGameScreen() {
+            document.getElementById('select-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            renderFoodMenu();
+            updateUI();
+            startGameLoop();
+        }
+
+        /**
+         * 이벤트 바인딩
+         */
+        document.getElementById('start-game-btn').onclick = () => {
+            const rawName = document.getElementById('dog-name-input').value.trim();
+            state = {
+                breedId: selectedBreedId,
+                name: rawName || BREEDS[selectedBreedId].name,
+                day: 1,
+                level: 1,
+                exp: 0,
+                coins: 100,
+                hunger: 85,
+                happiness: 85,
+                energy: 90,
+                clean: 90,
+                isSleeping: false,
+                soundOn: state.soundOn
+            };
+            playSound('levelup');
+            enterGameScreen();
+            say(`안녕! 난 ${state.name}(이)야! 잘 부탁해!`);
+        };
+
+        document.getElementById('btn-feed').onclick = () => {
+            playSound('click');
+            const menu = document.getElementById('food-menu');
+            menu.classList.toggle('hidden');
+        };
+
+        document.getElementById('btn-walk').onclick = () => {
+            playSound('click');
+            startWalk();
+        };
+
+        document.getElementById('walk-end-btn').onclick = finishWalk;
+
+        document.getElementById('btn-play').onclick = () => {
+            if (state.isSleeping) {
+                say('쿨쿨... 먼저 깨워주세요!');
+                return;
+            }
+            if (state.energy < 15) {
+                showModal('💤', '너무 피곤해요', '놀아주기엔 에너지가 부족해요. 낮잠을 재워주세요!');
+                return;
+            }
+            closeSubMenus();
+            const b = BREEDS[state.breedId];
+            state.happiness = clamp(state.happiness + 18 * b.playBonus);
+            state.energy = clamp(state.energy - 14);
+            state.clean = clamp(state.clean - 6);
+            state.coins += 5;
+            addExp(Math.round(16 * b.playBonus));
+            playSound('happy');
+            triggerDogAnim('dog-happy', 1100);
+            spawnParticle('🎾');
+            say('공놀이 신난다! 멍멍!');
+            updateUI();
+        };
+
+        document.getElementById('btn-bath').onclick = () => {
+            if (state.isSleeping) {
+                say('자는 중에 물 뿌리면 깜짝 놀라요!');
+                return;
+            }
+            closeSubMenus();
+            const b = BREEDS[state.breedId];
+            state.clean = 100;
+            if (b.bathPenalty > 0) {
+                state.happiness = clamp(state.happiness - b.bathPenalty);
+                say('으앙! 시바는 목욕 싫어해요... 그래도 깨끗해졌네!');
+            } else {
+                state.happiness = clamp(state.happiness + 8);
+                say('보글보글~ 개운하고 향긋해요! ✨');
+            }
+            addExp(12);
+            playSound('bath');
+            spawnParticle('🫧');
+            updateUI();
+        };
+
+        document.getElementById('btn-sleep').onclick = () => {
+            closeSubMenus();
+            state.isSleeping = !state.isSleeping;
+            playSound('click');
+            say(state.isSleeping ? '잘 자요~ 💤' : '일어났어요! 놀아요!');
+            updateUI();
+        };
+
+        document.getElementById('dog-container').onclick = () => {
+            if (state.isSleeping) {
+                say('스르륵... (잠꼬대 중)');
+                return;
+            }
+            playSound('happy');
+            state.happiness = clamp(state.happiness + 4);
+            addExp(3);
+            triggerDogAnim('dog-happy', 700);
+            spawnParticle('💖');
+            say('쓰다듬어줘서 좋아요! 헤헤');
+            updateUI();
+        };
+
+        document.getElementById('btn-guide').onclick = () => {
+            playSound('click');
+            const b = BREEDS[state.breedId];
+            const favFoodObj = FOODS.find(f => f.id === b.favFood);
+            showModal(
+                '📖',
+                `${b.name} 육성 가이드`,
+                `<b>특징:</b> ${b.tip}<br><br>
+                 • <b>좋아하는 음식:</b> ${favFoodObj.icon} ${favFoodObj.name}<br>
+                 • <b>산책 보상 배율:</b> x${b.walkBonus}<br>
+                 • <b>놀이 효과 배율:</b> x${b.playBonus}<br>
+                 • <b>목욕 반응:</b> ${b.bathPenalty > 0 ? '조금 싫어함 (행복 -' + b.bathPenalty + ')' : '좋아함 (행복 +8)'}`
+            );
+        };
+
+        document.getElementById('sound-toggle-btn').onclick = () => {
+            state.soundOn = !state.soundOn;
+            document.getElementById('sound-toggle-btn').textContent = state.soundOn ? '🔊' : '🔇';
+            saveGame();
+        };
+
+        document.getElementById('reset-btn').onclick = () => {
+            showModal(
+                '↺',
+                '새로 시작하기',
+                '현재 키우고 있는 강아지 기록을 지우고 처음부터 다시 선택할까요?',
+                () => {
+                    localStorage.removeItem(SAVE_KEY);
+                    if (gameTimer) clearInterval(gameTimer);
+                    document.getElementById('game-screen').classList.add('hidden');
+                    document.getElementById('select-screen').classList.remove('hidden');
+                    renderBreedCards();
+                },
+                true
+            );
+        };
+
+        // 초기화
+        window.onload = () => {
+            if (loadGame()) {
+                enterGameScreen();
+            } else {
+                renderBreedCards();
+            }
+        };
+    </script>
+</body>
+</html>

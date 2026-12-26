@@ -15,7 +15,13 @@ h1,h2,h3,.tab{font-family:'Jua',sans-serif;font-weight:400}
 h1{font-size:clamp(38px,7vw,68px);line-height:1.2}
 .school{font-size:26px;font-family:'Jua',sans-serif}
 .qr{background:#fff;padding:14px;border-radius:20px;text-align:center;font-size:14px}
-.qr div{width:132px;height:132px;margin:0 auto 6px}
+#qr{display:block;width:132px;height:132px;margin:0 auto 6px}
+button.qr{border:0;cursor:pointer;font-family:inherit;color:inherit}
+#qrBox{margin:auto;border:0;border-radius:24px;padding:28px;text-align:center}
+#qrBox::backdrop{background:rgba(0,0,0,.75)}
+#qrBig{width:min(70vw,60vh,480px);margin-bottom:12px}
+#qrBig img,#qrBig canvas{width:100%;height:auto}
+#qrBox .btn{border:0;cursor:pointer;margin-top:8px}
 nav{display:flex;flex-wrap:wrap;gap:10px;margin:32px auto 20px}
 .tab{font-size:20px;padding:10px 24px;border:3px solid var(--c);border-radius:40px;background:#fff;color:#17324d;cursor:pointer}
 .tab[aria-pressed=true]{background:var(--c);color:#fff}
@@ -35,9 +41,14 @@ article h3{font-size:22px;margin-bottom:14px}
       <h1>늘봄 친구들의<br>작품 전시관</h1>
       <p>우리가 만든 작품을 구경해 보세요!</p>
     </div>
-    <div class="qr"><div id="qr"></div>카메라로 스캔해요</div>
+    <button type="button" class="qr" id="qrBtn" aria-label="QR코드 크게 보기"><span id="qr"></span>누르면 크게 보여요</button>
   </div>
 </header>
+<dialog id="qrBox">
+  <div id="qrBig"></div>
+  <p>카메라로 스캔해요</p>
+  <form method="dialog"><button class="btn">닫기</button></form>
+</dialog>
 <main class="wrap">
   <nav id="tabs" aria-label="반 선택"></nav>
   <h2 id="title"></h2>
@@ -148,6 +159,12 @@ show(0);
 load();
 
 if (window.QRCode) new QRCode(document.getElementById("qr"), {text:location.href, width:132, height:132});
+
+const qrBox = document.getElementById("qrBox");
+if (window.QRCode) new QRCode(document.getElementById("qrBig"), {text:location.href, width:600, height:600});
+document.getElementById("qrBtn").onclick = () => qrBox.showModal();
+// 어두운 바깥 부분을 눌러도 닫혀요.
+qrBox.onclick = e => { if (e.target === qrBox) qrBox.close(); };
 </script>
 </body>
 </html>

@@ -45,17 +45,23 @@ article h3{font-size:22px;margin-bottom:14px}
 .bar strong{margin-right:auto}
 #stage{flex:1;min-height:0}
 #stage iframe{width:100%;height:100%;border:0;background:#fff}
-/* 깔끔하고 따뜻한 파스텔 테마 */
-body{background:#fffcf7;color:#4a423d}
-header{background:radial-gradient(circle 13px at calc(6% - 27px) calc(16% - 27px),rgba(255,255,255,.7) 60%,transparent),radial-gradient(circle 83px at 6% 16%,rgba(255,255,255,.07) 70%,rgba(160,215,240,.2) 88%,rgba(215,185,240,.25) 96%,transparent 100%),radial-gradient(circle 20px at calc(48% - 41px) calc(20% - 41px),rgba(255,255,255,.7) 60%,transparent),radial-gradient(circle 126px at 48% 20%,rgba(255,255,255,.07) 70%,rgba(160,215,240,.2) 88%,rgba(215,185,240,.25) 96%,transparent 100%),radial-gradient(circle 11px at calc(63% - 22px) calc(74% - 22px),rgba(255,255,255,.7) 60%,transparent),radial-gradient(circle 68px at 63% 74%,rgba(255,255,255,.07) 70%,rgba(160,215,240,.2) 88%,rgba(215,185,240,.25) 96%,transparent 100%),radial-gradient(circle 14px at calc(94% - 31px) calc(22% - 31px),rgba(255,255,255,.7) 60%,transparent),radial-gradient(circle 94px at 94% 22%,rgba(255,255,255,.07) 70%,rgba(160,215,240,.2) 88%,rgba(215,185,240,.25) 96%,transparent 100%),radial-gradient(circle 7px at calc(32% - 16px) calc(90% - 16px),rgba(255,255,255,.7) 60%,transparent),radial-gradient(circle 50px at 32% 90%,rgba(255,255,255,.07) 70%,rgba(160,215,240,.2) 88%,rgba(215,185,240,.25) 96%,transparent 100%),radial-gradient(circle 5px at calc(76% - 13px) calc(12% - 13px),rgba(255,255,255,.7) 60%,transparent),radial-gradient(circle 40px at 76% 12%,rgba(255,255,255,.07) 70%,rgba(160,215,240,.2) 88%,rgba(215,185,240,.25) 96%,transparent 100%),linear-gradient(120deg,#ffe8dc,#fff3d6 55%,#e6f2ea)}
-.school{color:#2f6f68}
-.qr{box-shadow:0 8px 24px rgba(150,110,80,.12)}
-button.qr{color:#4a423d}
-.tab{border-width:2px;color:#4a423d}
-.tab[aria-pressed=true]{background:var(--c);color:#3d332e}
-article{border:1px solid #f0e6da;border-top:10px solid var(--c);border-radius:18px;box-shadow:0 4px 14px rgba(150,110,80,.08)}
-.thumb{background:#f7f1e9}
-.btn{background:#ffd9c7;color:#6e3426}
+/* 수업 자료 느낌 테마 */
+body{background:#fff;color:#6b574b}
+header{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Cpath%20fill%3D%27none%27%20stroke%3D%27%23f3c25b%27%20stroke-width%3D%276%27%20stroke-linejoin%3D%27round%27%20d%3D%27M50%206%2061%2038%2095%2039%2068%2059%2078%2092%2050%2072%2022%2092%2032%2059%205%2039%2039%2038z%27/%3E%3C/svg%3E") right 28% top 24px/54px 54px no-repeat,url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Cpath%20fill%3D%27%23f26b45%27%20stroke%3D%27%23f26b45%27%20stroke-width%3D%2710%27%20stroke-linejoin%3D%27round%27%20d%3D%27M42%2010%2080%2088%2010%2080z%27/%3E%3C/svg%3E") right 62px bottom 4px/74px 74px no-repeat,url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%2746%27%20fill%3D%27%23f9c80e%27/%3E%3C/svg%3E") right 16px bottom 30px/60px 60px no-repeat,url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Crect%20x%3D%2712%27%20y%3D%2712%27%20width%3D%2776%27%20height%3D%2776%27%20rx%3D%2712%27%20fill%3D%27%2335a8ee%27%20transform%3D%27rotate%28-12%2050%2050%29%27/%3E%3C/svg%3E") right 32px bottom -6px/60px 60px no-repeat,#fff;border-bottom:26px solid #6db562}
+.school{color:#7a5a48}
+.hero p:last-child{display:block;width:fit-content;background:linear-gradient(transparent 55%,#fff27a 55%)}
+.qr{background:#fbe8d8}
+button.qr{color:#6b574b}
+.tab{border:0;background:#f4ece0;color:#6b574b}
+.tab[aria-pressed=true]{background:#ef7d22;color:#fff}
+article{background:#f7efe3;border:0;border-top:8px solid var(--c);border-radius:24px}
+.thumb{background:#fff}
+.btn{background:#ef7d22;color:#fff;border-radius:999px}
+h1{position:relative;isolation:isolate;display:inline-block;color:#164e7a;padding:22px 44px;margin:6px 0 14px}
+h1::before{content:"";position:absolute;inset:0;z-index:-1;background:#ffd2ae;border-radius:46% 54% 42% 58%/60% 45% 55% 40%}
+h1::after{content:"";position:absolute;z-index:-1;right:-14px;top:-6px;width:46px;height:46px;border-radius:50%;background:#f9c80e;box-shadow:-190px 112px 0 -10px #6db562}
+.intro{width:fit-content;max-width:100%;text-align:center}
+.intro p{margin-inline:auto}
 </style>
 </head>
 <body>
@@ -63,8 +69,8 @@ article{border:1px solid #f0e6da;border-top:10px solid var(--c);border-radius:18
   <div class="wrap hero">
     <div>
       <p class="school">온샘초등학교</p>
-      <h1>늘봄 친구들의<br>작품 전시관</h1>
-      <p>우리가 만든 작품을 구경해 보세요!</p>
+      <div class="intro"><h1>늘봄 친구들의<br>작품 전시관</h1>
+      <p>우리가 만든 작품을 구경해 보세요!</p></div>
     </div>
     <button type="button" class="qr" id="qrBtn" aria-label="QR코드 크게 보기"><span id="qr"></span>누르면 크게 보여요</button>
   </div>

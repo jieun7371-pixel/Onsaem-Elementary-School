@@ -31,6 +31,20 @@ article{background:#fff;border-radius:22px;border-top:12px solid var(--c);paddin
 article h3{font-size:22px;margin-bottom:14px}
 .btn{display:inline-block;padding:8px 16px;border-radius:10px;background:#17324d;color:#fff;text-decoration:none;font-weight:700;font-size:14px}
 .empty{color:#667d93;font-size:14px}
+.only{display:inline-flex;gap:8px;align-items:center;margin-top:8px;cursor:pointer}
+.only input{width:20px;height:20px}
+.btn{border:0;cursor:pointer;font-family:inherit}
+.thumb{position:relative;aspect-ratio:4/3;overflow:hidden;border-radius:12px;background:#e3edf5;cursor:pointer;margin-bottom:12px}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb iframe{position:absolute;top:0;left:0;width:800px;height:600px;border:0;background:#fff;transform-origin:0 0;transform:scale(var(--s,.3));pointer-events:none}
+.note{font-size:14px;margin:-6px 0 12px}
+#viewer{margin:auto;padding:0;border:0;border-radius:16px;width:96vw;height:92vh;max-width:none;max-height:none;overflow:hidden}
+#viewer[open]{display:flex;flex-direction:column}
+#viewer::backdrop{background:rgba(0,0,0,.75)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px}
+.bar strong{margin-right:auto}
+#stage{flex:1;min-height:0}
+#stage iframe{width:100%;height:100%;border:0;background:#fff}
 </style>
 </head>
 <body>
@@ -52,9 +66,20 @@ article h3{font-size:22px;margin-bottom:14px}
 <main class="wrap">
   <nav id="tabs" aria-label="반 선택"></nav>
   <h2 id="title"></h2>
+  <label class="only"><input type="checkbox" id="only"> 등록된 작품만 보기</label>
+  <p id="none" class="empty" hidden>아직 등록된 작품이 없어요.</p>
   <p id="msg" role="status"></p>
   <div class="grid" id="grid"></div>
 </main>
+<dialog id="viewer" aria-labelledby="vTitle">
+  <div class="bar">
+    <strong id="vTitle"></strong>
+    <button type="button" class="btn" id="prev">이전 작품</button>
+    <button type="button" class="btn" id="next">다음 작품</button>
+    <button type="button" class="btn" id="close">닫기</button>
+  </div>
+  <div id="stage"></div>
+</dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
@@ -105,7 +130,10 @@ function fill(paths){
       if (!file || deeper || folder.normalize() !== c.folder || !/\.html?$/i.test(file)) return;
       const base = file.normalize().replace(/\.html?$/i, "");
       const m = base.match(/^(\d+)[_\-. ]+(.+)$/);
-      const work = [m ? m[2] : base, path.split("/").map(encodeURIComponent).join("/")];
+      const url = p => p.split("/").map(encodeURIComponent).join("/");
+      const same = re => paths.find(p => re.test(p) && p.normalize().replace(/\.[^./]+$/, "") === c.folder + "/" + base);
+      const img = same(/\.(png|jpe?g|gif|webp)$/i), txt = same(/\.txt$/i);
+      const work = [m ? m[2] : base, url(path), img && url(img), txt && url(txt)];
       const n = m ? Number(m[1]) : 0;
       if (n >= 1 && n <= SLOTS && !c.works[n]) c.works[n] = work;
       else rest.push(work);
@@ -126,28 +154,86 @@ function el(tag, text, parent){
   return e;
 }
 
+const notes = {};
+let playlist = [], playing = 0;
+const onlyBox = document.getElementById("only");
+const viewer = document.getElementById("viewer");
+const stage = document.getElementById("stage");
+
 function show(i){
   current = i;
   const c = classes[i];
   [...tabs.children].forEach((b, n) => b.setAttribute("aria-pressed", n === i));
   document.getElementById("title").textContent = c.title + " 작품";
   grid.innerHTML = "";
+  playlist = [];
   for (let n = 1; n <= SLOTS; n++) {
-    const [name, file] = c.works[n] || ["", ""];
+    const work = c.works[n];
+    if (!work && onlyBox.checked) continue;
     const card = el("article", "", grid);
     card.style.setProperty("--c", c.color);
     el("p", n + "번", card);
-    el("h3", name ? c.folder === "선생님" ? name : name + " 학생의 작품" : "빈 칸", card);
-    if (file) {
-      const a = el("a", "작품 실행하기", card);
-      a.className = "btn";
-      a.href = file;
-      a.target = "_blank";
-    } else {
+    if (!work) {
+      el("h3", "빈 칸", card);
       el("p", "작품을 기다리고 있어요.", card).className = "empty";
+      continue;
     }
+    const [name, file, img, txt] = work;
+    const title = c.folder === "선생님" ? name : name + " 학생의 작품";
+    const index = playlist.push({title, file}) - 1;
+
+    const thumb = el("div", "", card);
+    thumb.className = "thumb";
+    if (img) {
+      const pic = el("img", "", thumb);
+      pic.src = img;
+      pic.alt = "";
+      pic.loading = "lazy";
+    } else {
+      const frame = document.createElement("iframe");
+      frame.loading = "lazy";
+      frame.sandbox = "allow-scripts";
+      frame.allow = "autoplay 'none'";
+      frame.tabIndex = -1;
+      frame.title = title + " 미리보기";
+      frame.src = file;
+      thumb.appendChild(frame);
+    }
+    new ResizeObserver(() => thumb.style.setProperty("--s", thumb.clientWidth / 800)).observe(thumb);
+    thumb.onclick = () => play(index);
+
+    el("h3", title, card);
+    if (txt) {
+      const note = el("p", notes[txt] || "", card);
+      note.className = "note";
+      if (!(txt in notes)) fetch(txt)
+        .then(r => r.ok ? r.text() : "")
+        .then(t => { note.textContent = notes[txt] = t.trim(); })
+        .catch(() => {});
+    }
+    const btn = el("button", "작품 실행하기", card);
+    btn.className = "btn";
+    btn.onclick = () => play(index);
   }
+  document.getElementById("none").hidden = grid.children.length > 0;
 }
+
+// 큰 창에서 실행 (처음과 끝은 서로 이어져요)
+function play(i){
+  playing = (i + playlist.length) % playlist.length;
+  const work = playlist[playing];
+  document.getElementById("vTitle").textContent = work.title;
+  const frame = document.createElement("iframe");
+  frame.title = work.title;
+  frame.src = work.file;
+  stage.replaceChildren(frame);
+  if (!viewer.open) viewer.showModal();
+}
+document.getElementById("prev").onclick = () => play(playing - 1);
+document.getElementById("next").onclick = () => play(playing + 1);
+document.getElementById("close").onclick = () => viewer.close();
+viewer.addEventListener("close", () => stage.replaceChildren()); // 닫으면 소리도 멈춰요
+onlyBox.onchange = () => show(current);
 
 classes.forEach((c, i) => {
   const b = el("button", c.title, tabs);

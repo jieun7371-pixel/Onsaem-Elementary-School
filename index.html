@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>온샘초등학교 늘봄 작품 전시관</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#eef8ff;color:#17324d;font-family:'Noto Sans KR',sans-serif;line-height:1.6;word-break:keep-all}
+.wrap{max-width:1100px;margin:auto;padding:0 24px}
+header{background:#ffd95a}
+.hero{display:flex;justify-content:space-between;align-items:center;gap:32px;flex-wrap:wrap;padding-top:56px;padding-bottom:56px}
+h1,h2,h3,.tab{font-family:'Jua',sans-serif;font-weight:400}
+h1{font-size:clamp(38px,7vw,68px);line-height:1.2}
+.school{font-size:26px;font-family:'Jua',sans-serif}
+.qr{background:#fff;padding:14px;border-radius:20px;text-align:center;font-size:14px}
+.qr div{width:132px;height:132px;margin:0 auto 6px}
+nav{display:flex;flex-wrap:wrap;gap:10px;margin:32px auto 20px}
+.tab{font-size:20px;padding:10px 24px;border:3px solid var(--c);border-radius:40px;background:#fff;color:#17324d;cursor:pointer}
+.tab[aria-pressed=true]{background:var(--c);color:#fff}
+h2{font-size:30px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px;margin:18px 0 56px}
+article{background:#fff;border-radius:22px;border-top:12px solid var(--c);padding:20px}
+article h3{font-size:22px;margin-bottom:14px}
+.btn{display:inline-block;padding:8px 16px;border-radius:10px;background:#17324d;color:#fff;text-decoration:none;font-weight:700;font-size:14px}
+.empty{color:#667d93;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap hero">
+    <div>
+      <p class="school">온샘초등학교</p>
+      <h1>늘봄 친구들의<br>작품 전시관</h1>
+      <p>우리가 만든 작품을 구경해 보세요!</p>
+    </div>
+    <div class="qr"><div id="qr"></div>카메라로 스캔해요</div>
+  </div>
+</header>
+<main class="wrap">
+  <nav id="tabs" aria-label="반 선택"></nav>
+  <h2 id="title"></h2>
+  <div class="grid" id="grid"></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// ★ 여기만 고치면 돼요 ★
+// 각 반은 50칸이에요. 칸을 채우려면 아래에 "번호: [이름, 작품 파일]"을 적으세요.
+// 예) { title:"늘봄1반", color:"#e8505b", works:{ 1:["김하늘","haneul.html"], 2:["이바다",""] } },
+const SLOTS = 50;
+const classes = [
+  { title:"늘봄1반", color:"#e8505b", works:{} },
+  { title:"늘봄2반", color:"#e07a10", works:{} },
+  { title:"늘봄3반", color:"#23955a", works:{} },
+  { title:"늘봄4반", color:"#3474d4", works:{} }
+];
+
+const tabs = document.getElementById("tabs");
+const grid = document.getElementById("grid");
+
+function el(tag, text, parent){
+  const e = document.createElement(tag);
+  e.textContent = text;
+  parent.appendChild(e);
+  return e;
+}
+
+function show(i){
+  const c = classes[i];
+  [...tabs.children].forEach((b, n) => b.setAttribute("aria-pressed", n === i));
+  document.getElementById("title").textContent = c.title + " 작품";
+  grid.innerHTML = "";
+  for (let n = 1; n <= SLOTS; n++) {
+    const [name, file] = c.works[n] || ["", ""];
+    const card = el("article", "", grid);
+    card.style.setProperty("--c", c.color);
+    el("p", n + "번", card);
+    el("h3", name ? name + " 학생의 작품" : "빈 칸", card);
+    if (file) {
+      const a = el("a", "작품 실행하기", card);
+      a.className = "btn";
+      a.href = file;
+      a.target = "_blank";
+    } else {
+      el("p", "작품을 기다리고 있어요.", card).className = "empty";
+    }
+  }
+}
+
+classes.forEach((c, i) => {
+  const b = el("button", c.title, tabs);
+  b.className = "tab";
+  b.style.setProperty("--c", c.color);
+  b.onclick = () => show(i);
+});
+show(0);
+
+if (window.QRCode) new QRCode(document.getElementById("qr"), {text:location.href, width:132, height:132});
+</script>
+</body>
+</html>

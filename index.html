@@ -41,21 +41,69 @@ article h3{font-size:22px;margin-bottom:14px}
 <main class="wrap">
   <nav id="tabs" aria-label="반 선택"></nav>
   <h2 id="title"></h2>
+  <p id="msg" role="status"></p>
   <div class="grid" id="grid"></div>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // ★ 여기만 고치면 돼요 ★
-// 각 반은 50칸이에요. 칸을 채우려면 아래에 "번호: [이름, 작품 파일]"을 적으세요.
-// 예) { title:"늘봄1반", color:"#e8505b", works:{ 1:["김하늘","haneul.html"], 2:["이바다",""] } },
+// 작품 파일을 아래 folder 이름의 폴더에 올리면 자동으로 표시돼요.
+// 선생님 폴더는 파일 이름이 그대로 제목이 돼요.
+// 파일 이름: 김하늘.html (빈 칸에 순서대로) 또는 03_김하늘.html (3번 칸)
 const SLOTS = 50;
 const classes = [
-  { title:"늘봄1반", color:"#e8505b", works:{} },
-  { title:"늘봄2반", color:"#e07a10", works:{} },
-  { title:"늘봄3반", color:"#23955a", works:{} },
-  { title:"늘봄4반", color:"#3474d4", works:{} }
+  { title:"늘봄1반", folder:"1반", color:"#e8505b" },
+  { title:"늘봄2반", folder:"2반", color:"#e07a10" },
+  { title:"늘봄3반", folder:"3반", color:"#23955a" },
+  { title:"늘봄4반", folder:"4반", color:"#3474d4" },
+  { title:"선생님", folder:"선생님", color:"#7b55c7" }
 ];
+classes.forEach(c => c.works = {});
+let current = 0;
+
+// GitHub Pages 주소(아이디.github.io/저장소)에서 올라간 파일 목록을 읽어요.
+async function load(){
+  if (!location.hostname.endsWith(".github.io")) return;
+  const owner = location.hostname.split(".")[0];
+  const first = location.pathname.split("/")[1];
+  const repo = first && !first.includes(".html") ? first : location.hostname;
+  let paths;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/HEAD?recursive=1`);
+    if (!res.ok) throw new Error(res.status);
+    paths = (await res.json()).tree.map(f => f.path);
+    try { localStorage.setItem("works:" + repo, JSON.stringify(paths)); } catch (e) {}
+  } catch (e) {
+    try { paths = JSON.parse(localStorage.getItem("works:" + repo)); } catch (x) {}
+    if (!paths) {
+      document.getElementById("msg").textContent = "작품 목록을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.";
+      return;
+    }
+  }
+  fill(paths);
+  show(current);
+}
+
+function fill(paths){
+  classes.forEach(c => {
+    c.works = {};
+    const rest = [];
+    paths.slice().sort((a, b) => a.localeCompare(b, "ko")).forEach(path => {
+      const [folder, file, deeper] = path.split("/");
+      if (!file || deeper || folder.normalize() !== c.folder || !/\.html?$/i.test(file)) return;
+      const base = file.normalize().replace(/\.html?$/i, "");
+      const m = base.match(/^(\d+)[_\-. ]+(.+)$/);
+      const work = [m ? m[2] : base, path.split("/").map(encodeURIComponent).join("/")];
+      const n = m ? Number(m[1]) : 0;
+      if (n >= 1 && n <= SLOTS && !c.works[n]) c.works[n] = work;
+      else rest.push(work);
+    });
+    for (let n = 1; n <= SLOTS && rest.length; n++) {
+      if (!c.works[n]) c.works[n] = rest.shift();
+    }
+  });
+}
 
 const tabs = document.getElementById("tabs");
 const grid = document.getElementById("grid");
@@ -68,6 +116,7 @@ function el(tag, text, parent){
 }
 
 function show(i){
+  current = i;
   const c = classes[i];
   [...tabs.children].forEach((b, n) => b.setAttribute("aria-pressed", n === i));
   document.getElementById("title").textContent = c.title + " 작품";
@@ -77,7 +126,7 @@ function show(i){
     const card = el("article", "", grid);
     card.style.setProperty("--c", c.color);
     el("p", n + "번", card);
-    el("h3", name ? name + " 학생의 작품" : "빈 칸", card);
+    el("h3", name ? c.folder === "선생님" ? name : name + " 학생의 작품" : "빈 칸", card);
     if (file) {
       const a = el("a", "작품 실행하기", card);
       a.className = "btn";
@@ -96,6 +145,7 @@ classes.forEach((c, i) => {
   b.onclick = () => show(i);
 });
 show(0);
+load();
 
 if (window.QRCode) new QRCode(document.getElementById("qr"), {text:location.href, width:132, height:132});
 </script>

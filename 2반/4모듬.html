@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>백룸 여학생 방탈출 - 쉬움/보통/어려움</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #14120c;
+            color: #fef3c7;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-title {
+            font-family: 'Black Han Sans', sans-serif;
+        }
+        canvas {
+            display: block;
+            touch-action: none;
+        }
+        .btn-game {
+            transition: all 0.12s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.45);
+        }
+        .btn-game:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+        }
+        /* 자동 입장문 애니메이션 */
+        .door-panel {
+            transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .door-open-left {
+            transform: translateX(-100%);
+        }
+        .door-open-right {
+            transform: translateX(100%);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-2 sm:p-4">
+
+    <!-- 상단 상태바 -->
+    <header class="w-full max-w-5xl bg-stone-900/95 border-2 border-amber-500/40 rounded-2xl p-3 mb-3 flex flex-wrap justify-between items-center gap-3 shadow-xl">
+        <div class="flex items-center gap-2">
+            <span class="text-2xl sm:text-3xl">🚪</span>
+            <div>
+                <h1 class="font-title text-xl sm:text-2xl text-amber-300 leading-none">백룸 방탈출</h1>
+                <span id="stage-badge" class="text-xs font-bold text-amber-100/80">대기 중</span>
+            </div>
+        </div>
+
+        <!-- 체력 & 인벤토리 -->
+        <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-2 bg-stone-950 px-3 py-1.5 rounded-xl border border-stone-700">
+                <span class="text-xs font-bold text-red-400">HP</span>
+                <div class="w-24 h-3 bg-stone-800 rounded-full overflow-hidden">
+                    <div id="hp-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 100%"></div>
+                </div>
+                <span id="hp-text" class="text-xs font-bold w-8 text-right">100</span>
+            </div>
+            <div class="flex items-center gap-1.5 bg-stone-950 px-3 py-1.5 rounded-xl border border-stone-700">
+                <span class="text-xs font-bold text-amber-300">🎒 가방:</span>
+                <span id="inv-count" class="text-xs font-bold text-white">0 / 4</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 게임 컨테이너 -->
+    <main class="w-full max-w-5xl relative rounded-3xl overflow-hidden border-4 border-amber-700/60 shadow-2xl bg-[#2a2414]">
+        <!-- 백룸 캔버스 -->
+        <canvas id="game-canvas" class="w-full aspect-[16/9] max-h-[64vh]"></canvas>
+
+        <!-- 인트로 & 입장문 자동 열림 오버레이 -->
+        <div id="intro-overlay" class="absolute inset-0 z-30 flex items-center justify-center overflow-hidden">
+            <!-- 좌/우 철문 패널 -->
+            <div id="door-left" class="door-panel absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-stone-800 to-stone-700 border-r-4 border-amber-500/70 flex items-center justify-end pr-4">
+                <div class="w-4 h-24 bg-amber-400/80 rounded-full shadow-lg"></div>
+            </div>
+            <div id="door-right" class="door-panel absolute inset-y-0 right-0 w-1/2 bg-gradient-to-l from-stone-800 to-stone-700 border-l-4 border-amber-500/70 flex items-center justify-start pl-4">
+                <div class="w-4 h-24 bg-amber-400/80 rounded-full shadow-lg"></div>
+            </div>
+
+            <!-- 중앙 안내 메시지 -->
+            <div id="intro-content" class="relative z-40 bg-stone-950/90 border-2 border-amber-400/70 rounded-3xl p-6 sm:p-8 max-w-md mx-4 text-center shadow-2xl">
+                <div class="text-5xl mb-3">👧🎒</div>
+                <h2 class="font-title text-2xl sm:text-3xl text-amber-300 mb-3">방탈출 게임에 오신 것을<br>환영합니다!</h2>
+                <p class="text-stone-200 text-sm sm:text-base leading-relaxed mb-4">
+                    <b>여기서 탈출해야 합니다.</b><br>
+                    재미있게 즐겨주시길 바랍니다!
+                </p>
+                <div id="intro-countdown" class="font-title text-2xl text-emerald-400">
+                    3초 후 입장문이 열립니다...
+                </div>
+                <button id="btn-skip-intro" onclick="startIntroSequence()" class="hidden mt-4 btn-game bg-amber-500 hover:bg-amber-600 text-stone-950 font-title text-xl px-8 py-2.5 rounded-full">
+                    🚪 다시 시작하기
+                </button>
+            </div>
+        </div>
+
+        <!-- 단계 클리어 / 실패 오버레이 -->
+        <div id="modal-overlay" class="hidden absolute inset-0 z-30 bg-stone-950/85 flex flex-col items-center justify-center p-6 text-center">
+            <div id="modal-emoji" class="text-6xl mb-3">🎉</div>
+            <h2 id="modal-title" class="font-title text-3xl sm:text-4xl text-amber-300 mb-2">탈출 성공!</h2>
+            <p id="modal-desc" class="text-stone-200 text-sm sm:text-base mb-6 max-w-md"></p>
+            <button id="modal-btn" class="btn-game font-title text-xl bg-emerald-500 hover:bg-emerald-600 text-white px-8 py-3 rounded-full">
+                다음 단계로 이동 ▶
+            </button>
+        </div>
+    </main>
+
+    <!-- 하단 목표 아이템 & 조작 안내 -->
+    <footer class="w-full max-w-5xl mt-3 grid grid-cols-1 md:grid-cols-12 gap-3">
+        <!-- 현재 단계 필요 아이템 목록 -->
+        <div class="md:col-span-8 bg-stone-900/90 border border-stone-700 rounded-2xl p-3">
+            <div class="text-xs font-bold text-amber-300 mb-2" id="goal-title">🎯 이번 단계 탈출 목표 아이템:</div>
+            <div id="required-items-list" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- 조작 & 공격 버튼 -->
+        <div class="md:col-span-4 bg-stone-900/90 border border-stone-700 rounded-2xl p-3 flex items-center justify-between gap-2">
+            <div class="text-xs text-stone-300 leading-snug">
+                🕹️ 이동: <b class="text-white">방향키 / WASD</b><br>
+                (또는 화면 터치/드래그)
+            </div>
+            <button id="btn-attack" onclick="playerAttack()" onmousedown="playerAttack()" ontouchstart="playerAttack(); event.preventDefault();"
+                class="hidden btn-game bg-red-500 hover:bg-red-600 text-white font-title text-base px-4 py-2.5 rounded-xl whitespace-nowrap">
+                ⚔️ 공격 (Space)
+            </button>
+        </div>
+    </footer>
+
+    <!-- 토스트 메시지 -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-stone-950/95 border border-amber-400 text-amber-200 px-5 py-2.5 rounded-full text-sm font-bold shadow-xl opacity-0 pointer-events-none transition-all duration-300 z-50"></div>
+
+    <script>
+        /* =========================================================
+           1. 게임 설정 & 단계 데이터 (쉬움 / 보통 / 어려움)
+        ========================================================= */
+        const W = 1200;
+        const H = 675;
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = W;
+        canvas.height = H;
+
+        // 백룸 단계 정의
+        const STAGES = [
+            {
+                id: 'easy',
+                name: '쉬움 단계',
+                desc: '사과, 방패, 칼, 에너지 물약을 모두 모은 뒤 탈출구로 나가세요!',
+                items: [
+                    { id: 'apple', name: '사과', icon: '🍎', x: 260, y: 150, effect: 'hp+10' },
+                    { id: 'shield_e', name: '방패', icon: '🛡️', x: 560, y: 500, effect: 'def' },
+                    { id: 'sword_e', name: '칼', icon: '🗡️', x: 860, y: 180, effect: 'atk' },
+                    { id: 'energy', name: '에너지 물약', icon: '🧪', x: 880, y: 520, effect: 'speed' }
+                ],
+                hasMonster: false,
+                walls: [
+                    { x: 350, y: 0, w: 32, h: 300 },
+                    { x: 350, y: 420, w: 32, h: 255 },
+                    { x: 680, y: 160, w: 32, h: 360 }
+                ]
+            },
+            {
+                id: 'normal',
+                name: '보통 단계',
+                desc: '쉬움의 무기가 사라졌습니다! 치유의 물약, 다이아몬드 칼, 방패, 데미지 잃게하는 물약(-5)을 모아 탈출하세요!',
+                items: [
+                    { id: 'heal', name: '치유의 물약', icon: '💖', x: 240, y: 500, effect: 'hp+30' },
+                    { id: 'dia_sword', name: '다이아몬드 칼', icon: '💎', x: 540, y: 140, effect: 'atk' },
+                    { id: 'shield_n', name: '방패', icon: '🛡️', x: 860, y: 520, effect: 'def' },
+                    { id: 'dmg_potion', name: '데미지 물약(-5)', icon: '☠️', x: 600, y: 360, effect: 'hp-5' }
+                ],
+                hasMonster: false,
+                walls: [
+                    { x: 320, y: 120, w: 32, h: 435 },
+                    { x: 640, y: 0, w: 32, h: 260 },
+                    { x: 640, y: 420, w: 32, h: 255 },
+                    { x: 880, y: 180, w: 32, h: 240 }
+                ]
+            },
+            {
+                id: 'hard',
+                name: '어려움 단계',
+                desc: '새로운 아이템을 모두 모아 백룸 괴물을 처치하면 최종 탈출입니다!',
+                items: [
+                    { id: 'gold_sword', name: '전설의 황금검', icon: '⚔️', x: 260, y: 140, effect: 'power' },
+                    { id: 'holy_shield', name: '성스러운 방패', icon: '🔰', x: 260, y: 520, effect: 'def' },
+                    { id: 'awakening', name: '각성 물약', icon: '✨', x: 580, y: 500, effect: 'hp+40' }
+                ],
+                hasMonster: true,
+                walls: [
+                    { x: 360, y: 200, w: 32, h: 280 },
+                    { x: 680, y: 100, w: 32, h: 180 },
+                    { x: 680, y: 400, w: 32, h: 180 }
+                ]
+            }
+        ];
+
+        // 게임 상태
+        let stageIdx = 0;
+        let isPlaying = false;
+        let playerHp = 100;
+        let collectedIds = new Set();
+        let stageItems = [];
+        let attackCooldown = 0;
+        let attackAnimTimer = 0;
+
+        // 여학생 캐릭터 (긴 머리, 교복, 노란색 가방, 운동화)
+        const player = {
+            x: 110,
+            y: H / 2,
+            r: 20,
+            speed: 240,
+            facing: 1 // 1: 오른쪽, -1: 왼쪽
+        };
+
+        // 어려움 단계 괴물
+        const monster = {
+            x: 920,
+            y: H / 2,
+            r: 36,
+            hp: 100,
+            maxHp: 100,
+            alive: false,
+            speed: 115,
+            hitCooldown: 0
+        };
+
+        // 탈출구 문
+        const exitDoor = { x: W - 75, y: H / 2 - 60, w: 50, h: 120 };
+
+        // 입력
+        const keys = {};
+        let pointerTarget = null;
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('opacity-0');
+            el.classList.add('opacity-100');
+            clearTimeout(el._t);
+            el._t = setTimeout(() => {
+                el.classList.remove('opacity-100');
+                el.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        /* =========================================================
+           2. 인트로 안내 & 3초 후 자동 입장문 열림
+        ========================================================= */
+        function startIntroSequence() {
+            const introOv = document.getElementById('intro-overlay');
+            const doorL = document.getElementById('door-left');
+            const doorR = document.getElementById('door-right');
+            const content = document.getElementById('intro-content');
+            const cd = document.getElementById('intro-countdown');
+
+            introOv.classList.remove('hidden');
+            content.classList.remove('hidden');
+            doorL.classList.remove('door-open-left');
+            doorR.classList.remove('door-open-right');
+
+            let count = 3;
+            cd.textContent = `${count}초 후 입장문이 열립니다...`;
+
+            const timer = setInterval(() => {
+                count -= 1;
+                if (count > 0) {
+                    cd.textContent = `${count}초 후 입장문이 열립니다...`;
+                } else {
+                    clearInterval(timer);
+                    cd.textContent = `입장문이 열립니다!`;
+                    content.classList.add('hidden');
+                    // 문이 양쪽으로 저절로 열림
+                    doorL.classList.add('door-open-left');
+                    doorR.classList.add('door-open-right');
+
+                    setTimeout(() => {
+                        introOv.classList.add('hidden');
+                        loadStage(0);
+                    }, 1100);
+                }
+            }, 1000);
+        }
+
+        /* =========================================================
+           3. 단계 로드 & 아이템 UI 갱신
+        ========================================================= */
+        function loadStage(idx) {
+            stageIdx = idx;
+            const st = STAGES[stageIdx];
+            // 단계 넘어갈 때마다 이전 무기/아이템 모두 초기화!
+            collectedIds = new Set();
+            stageItems = st.items.map(item => ({ ...item, collected: false }));
+
+            player.x = 110;
+            player.y = H / 2;
+            player.facing = 1;
+            player.speed = 240;
+
+            if (idx === 1) {
+                showToast('보통 단계 진입! 쉬움에서 얻은 무기들이 모두 사라졌습니다.');
+            } else if (idx === 2) {
+                showToast('어려움 단계 진입! 새 아이템을 모아 괴물을 처치하세요!');
+            }
+
+            // 괴물 세팅 (어려움 단계)
+            if (st.hasMonster) {
+                monster.alive = true;
+                monster.hp = 100;
+                monster.x = 900;
+                monster.y = H / 2;
+                document.getElementById('btn-attack').classList.remove('hidden');
+            } else {
+                monster.alive = false;
+                document.getElementById('btn-attack').classList.add('hidden');
+            }
+
+            document.getElementById('stage-badge').textContent = st.name;
+            document.getElementById('goal-title').textContent = `🎯 [${st.name}] ${st.desc}`;
+            updateHUD();
+            isPlaying = true;
+        }
+
+        function updateHUD() {
+            const st = STAGES[stageIdx];
+            const total = st.items.length;
+            const got = collectedIds.size;
+
+            document.getElementById('inv-count').textContent = `${got} / ${total}`;
+            document.getElementById('hp-text').textContent = Math.max(0, Math.round(playerHp));
+            const hpBar = document.getElementById('hp-bar');
+            hpBar.style.width = `${Math.max(0, Math.min(100, playerHp))}%`;
+            hpBar.className = `h-full transition-all duration-300 ${playerHp > 40 ? 'bg-emerald-500' : 'bg-red-500'}`;
+
+            const listEl = document.getElementById('required-items-list');
+            listEl.innerHTML = stageItems.map(item => `
+                <span class="px-2.5 py-1 rounded-xl text-xs font-bold border flex items-center gap-1 ${
+                    item.collected
+                        ? 'bg-emerald-600/30 border-emerald-400 text-emerald-200 line-through'
+                        : 'bg-stone-950 border-stone-600 text-amber-100'
+                }">
+                    ${item.icon} ${item.name} ${item.collected ? '✔' : ''}
+                </span>
+            `).join('');
+        }
+
+        /* =========================================================
+           4. 입력 & 공격
+        ========================================================= */
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                playerAttack();
+            }
+        });
+        window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+        function getCanvasCoords(clientX, clientY) {
+            const r = canvas.getBoundingClientRect();
+            return {
+                x: ((clientX - r.left) / r.width) * W,
+                y: ((clientY - r.top) / r.height) * H
+            };
+        }
+        canvas.addEventListener('mousedown', e => { pointerTarget = getCanvasCoords(e.clientX, e.clientY); });
+        canvas.addEventListener('mousemove', e => { if (e.buttons === 1) pointerTarget = getCanvasCoords(e.clientX, e.clientY); });
+        canvas.addEventListener('mouseup', () => { pointerTarget = null; });
+        canvas.addEventListener('touchstart', e => { e.preventDefault(); pointerTarget = getCanvasCoords(e.touches[0].clientX, e.touches[0].clientY); });
+        canvas.addEventListener('touchmove', e => { e.preventDefault(); pointerTarget = getCanvasCoords(e.touches[0].clientX, e.touches[0].clientY); });
+        canvas.addEventListener('touchend', () => { pointerTarget = null; });
+
+        function playerAttack() {
+            if (!isPlaying || !monster.alive || attackCooldown > 0) return;
+            attackCooldown = 0.35;
+            attackAnimTimer = 0.2;
+
+            const d = Math.hypot(monster.x - player.x, monster.y - player.y);
+            const hasAllItems = collectedIds.size === STAGES[stageIdx].items.length;
+
+            if (d < 130) {
+                const dmg = hasAllItems ? 34 : 10;
+                monster.hp = Math.max(0, monster.hp - dmg);
+                showToast(hasAllItems ? `⚔️ 전설의 검 공격! (-${dmg})` : `아이템을 모두 모으면 더 강해집니다! (-${dmg})`);
+
+                if (monster.hp <= 0) {
+                    monster.alive = false;
+                    isPlaying = false;
+                    showModal('🏆', '최종 탈출 성공!!', '모든 아이템을 모아 백룸 괴물을 처치하고 무사히 탈출했습니다!', '처음부터 다시 하기', () => {
+                        playerHp = 100;
+                        startIntroSequence();
+                    });
+                }
+            }
+        }
+
+        function showModal(emoji, title, desc, btnText, onClickFn) {
+            document.getElementById('modal-emoji').textContent = emoji;
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-desc').textContent = desc;
+            const btn = document.getElementById('modal-btn');
+            btn.textContent = btnText;
+            btn.onclick = () => {
+                document.getElementById('modal-overlay').classList.add('hidden');
+                onClickFn();
+            };
+            document.getElementById('modal-overlay').classList.remove('hidden');
+        }
+
+        /* =========================================================
+           5. 물리 & 충돌 업데이트
+        ========================================================= */
+        function rectCircleCollides(cx, cy, cr, rx, ry, rw, rh) {
+            const closestX = Math.max(rx, Math.min(cx, rx + rw));
+            const closestY = Math.max(ry, Math.min(cy, ry + rh));
+            return Math.hypot(cx - closestX, cy - closestY) < cr;
+        }
+
+        function update(dt) {
+            if (!isPlaying) return;
+            if (attackCooldown > 0) attackCooldown -= dt;
+            if (attackAnimTimer > 0) attackAnimTimer -= dt;
+
+            // 플레이어 이동
+            let mx = 0, my = 0;
+            if (keys['ArrowUp'] || keys['KeyW']) my -= 1;
+            if (keys['ArrowDown'] || keys['KeyS']) my += 1;
+            if (keys['ArrowLeft'] || keys['KeyA']) mx -= 1;
+            if (keys['ArrowRight'] || keys['KeyD']) mx += 1;
+
+            if (mx === 0 && my === 0 && pointerTarget) {
+                const dx = pointerTarget.x - player.x;
+                const dy = pointerTarget.y - player.y;
+                const d = Math.hypot(dx, dy);
+                if (d > 8) { mx = dx / d; my = dy / d; }
+            }
+
+            if (mx !== 0 || my !== 0) {
+                const len = Math.hypot(mx, my);
+                const nx = player.x + (mx / len) * player.speed * dt;
+                const ny = player.y + (my / len) * player.speed * dt;
+                if (mx < 0) player.facing = -1;
+                if (mx > 0) player.facing = 1;
+
+                const walls = STAGES[stageIdx].walls;
+                let blockX = false, blockY = false;
+                for (const w of walls) {
+                    if (rectCircleCollides(nx, player.y, player.r, w.x, w.y, w.w, w.h)) blockX = true;
+                    if (rectCircleCollides(player.x, ny, player.r, w.x, w.y, w.w, w.h)) blockY = true;
+                }
+                if (!blockX) player.x = nx;
+                if (!blockY) player.y = ny;
+            }
+
+            player.x = Math.max(40, Math.min(W - 40, player.x));
+            player.y = Math.max(40, Math.min(H - 40, player.y));
+
+            // 아이템 획득
+            for (const item of stageItems) {
+                if (item.collected) continue;
+                if (Math.hypot(player.x - item.x, player.y - item.y) < player.r + 22) {
+                    item.collected = true;
+                    collectedIds.add(item.id);
+
+                    if (item.effect === 'hp+10') playerHp = Math.min(100, playerHp + 10);
+                    if (item.effect === 'hp+30') playerHp = Math.min(100, playerHp + 30);
+                    if (item.effect === 'hp+40') playerHp = Math.min(100, playerHp + 40);
+                    if (item.effect === 'speed') player.speed = 290;
+                    if (item.effect === 'hp-5') {
+                        playerHp = Math.max(0, playerHp - 5);
+                        showToast(`☠️ ${item.name} 획득! HP가 5 줄어들었습니다.`);
+                    } else {
+                        showToast(`✨ ${item.icon} ${item.name} 획득!`);
+                    }
+                    updateHUD();
+                }
+            }
+
+            // 탈출구 판정 (쉬움/보통 단계)
+            const st = STAGES[stageIdx];
+            if (!st.hasMonster) {
+                if (rectCircleCollides(player.x, player.y, player.r, exitDoor.x, exitDoor.y, exitDoor.w, exitDoor.h)) {
+                    if (collectedIds.size === st.items.length) {
+                        isPlaying = false;
+                        const nextIdx = stageIdx + 1;
+                        showModal(
+                            '🚪',
+                            `${st.name} 탈출 성공!`,
+                            nextIdx === 1
+                                ? '보통 단계로 이동합니다. 쉬움에서 얻은 무기들은 모두 사라집니다!'
+                                : '마지막 어려움 단계입니다. 새 아이템을 모아 괴물을 처치하세요!',
+                            `다음 단계 (${STAGES[nextIdx].name}) ▶`,
+                            () => loadStage(nextIdx)
+                        );
+                    } else {
+                        showToast('아직 필요한 아이템을 모두 모으지 못했어요!');
+                    }
+                }
+            }
+
+            // 어려움 단계 괴물 추적
+            if (monster.alive) {
+                if (monster.hitCooldown > 0) monster.hitCooldown -= dt;
+                const dx = player.x - monster.x;
+                const dy = player.y - monster.y;
+                const d = Math.hypot(dx, dy);
+                if (d > 2) {
+                    monster.x += (dx / d) * monster.speed * dt;
+                    monster.y += (dy / d) * monster.speed * dt;
+                }
+                if (d < player.r + monster.r && monster.hitCooldown <= 0) {
+                    monster.hitCooldown = 0.9;
+                    playerHp -= 12;
+                    showToast('👾 괴물에게 공격당했습니다! (-12 HP)');
+                    updateHUD();
+                    if (playerHp <= 0) {
+                        isPlaying = false;
+                        showModal('💥', '탈출 실패...', '체력이 모두 떨어졌습니다. 다시 도전해보세요!', '🔄 어려움 단계 다시하기', () => {
+                            playerHp = 100;
+                            loadStage(2);
+                        });
+                    }
+                }
+            }
+        }
+
+        /* =========================================================
+           6. 렌더링 (백룸 배경, 여학생 캐릭터, 아이템, 괴물)
+        ========================================================= */
+        function drawBackroom() {
+            // 노란 백룸 카펫 바닥
+            ctx.fillStyle = '#c2a754';
+            ctx.fillRect(0, 0, W, H);
+
+            // 은은한 백룸 격자 무늬 & 형광등 그림자
+            ctx.strokeStyle = 'rgba(113, 86, 26, 0.22)';
+            ctx.lineWidth = 2;
+            for (let x = 0; x < W; x += 60) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+            }
+            for (let y = 0; y < H; y += 60) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+            }
+
+            // 벽(장애물) - 백룸 노란 벽지 스타일
+            for (const w of STAGES[stageIdx].walls) {
+                ctx.fillStyle = '#e5cf7b';
+                ctx.fillRect(w.x, w.y, w.w, w.h);
+                ctx.strokeStyle = '#786122';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(w.x, w.y, w.w, w.h);
+            }
+
+            // 탈출구 문 (쉬움/보통)
+            if (!STAGES[stageIdx].hasMonster) {
+                const ready = collectedIds.size === STAGES[stageIdx].items.length;
+                ctx.fillStyle = ready ? '#10b981' : '#57534e';
+                ctx.fillRect(exitDoor.x, exitDoor.y, exitDoor.w, exitDoor.h);
+                ctx.strokeStyle = '#fef3c7';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(exitDoor.x, exitDoor.y, exitDoor.w, exitDoor.h);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 14px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(ready ? '탈출!' : '잠김', exitDoor.x + exitDoor.w / 2, exitDoor.y + exitDoor.h / 2 + 5);
+            }
+        }
+
+        function drawItems() {
+            for (const item of stageItems) {
+                if (item.collected) continue;
+                // 아이템 발광 효과
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+                ctx.beginPath();
+                ctx.arc(item.x, item.y, 24, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.font = '28px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(item.icon, item.x, item.y);
+
+                ctx.fillStyle = '#1c1917';
+                ctx.font = 'bold 12px sans-serif';
+                ctx.fillText(item.name, item.x, item.y + 30);
+            }
+        }
+
+        // 여학생 캐릭터 그리기: 긴 머리, 교복, 노란색 가방, 운동화
+        function drawPlayer() {
+            ctx.save();
+            ctx.translate(player.x, player.y);
+
+            // 공격 이펙트
+            if (attackAnimTimer > 0) {
+                ctx.strokeStyle = '#facc15';
+                ctx.lineWidth = 8;
+                ctx.beginPath();
+                ctx.arc(player.facing * 26, 0, 32, -0.9, 0.9);
+                ctx.stroke();
+            }
+
+            // 그림자
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.beginPath();
+            ctx.ellipse(0, 26, 16, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 노란색 가방 (등 뒤)
+            ctx.fillStyle = '#facc15';
+            ctx.strokeStyle = '#a16207';
+            ctx.lineWidth = 2;
+            const bagX = player.facing === 1 ? -20 : 6;
+            ctx.fillRect(bagX, -4, 14, 22);
+            ctx.strokeRect(bagX, -4, 14, 22);
+
+            // 운동화
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(-10, 20, 8, 7);
+            ctx.fillRect(2, 20, 8, 7);
+            ctx.fillStyle = '#3b82f6';
+            ctx.fillRect(-10, 24, 8, 3);
+            ctx.fillRect(2, 24, 8, 3);
+
+            // 교복 치마 & 상의
+            ctx.fillStyle = '#1e3a8a'; // 남색 치마
+            ctx.beginPath();
+            ctx.moveTo(-12, 8);
+            ctx.lineTo(12, 8);
+            ctx.lineTo(15, 20);
+            ctx.lineTo(-15, 20);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#f8fafc'; // 흰색 교복 셔츠
+            ctx.fillRect(-11, -8, 22, 17);
+            ctx.fillStyle = '#ef4444'; // 빨간 리본
+            ctx.beginPath();
+            ctx.arc(0, -4, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 긴 머리 (뒷머리)
+            ctx.fillStyle = '#292524';
+            ctx.beginPath();
+            ctx.roundRect(-14, -28, 28, 30, 10);
+            ctx.fill();
+
+            // 얼굴
+            ctx.fillStyle = '#fcd5b5';
+            ctx.beginPath();
+            ctx.arc(0, -18, 12, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 앞머리
+            ctx.fillStyle = '#292524';
+            ctx.beginPath();
+            ctx.arc(0, -22, 12, Math.PI, Math.PI * 2);
+            ctx.fill();
+
+            // 눈
+            ctx.fillStyle = '#111827';
+            ctx.beginPath();
+            ctx.arc(-4 + player.facing * 1.5, -17, 1.8, 0, Math.PI * 2);
+            ctx.arc(4 + player.facing * 1.5, -17, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawMonster() {
+            if (!monster.alive) return;
+            ctx.save();
+            ctx.translate(monster.x, monster.y);
+
+            // 그림자
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.beginPath();
+            ctx.ellipse(0, 34, 28, 10, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 괴물 몸체
+            ctx.fillStyle = '#1c1917';
+            ctx.beginPath();
+            ctx.arc(0, 0, monster.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            // 붉은 눈
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(-11, -6, 5, 0, Math.PI * 2);
+            ctx.arc(11, -6, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 체력바
+            ctx.fillStyle = '#000';
+            ctx.fillRect(-35, -52, 70, 8);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-35, -52, 70 * (monster.hp / monster.maxHp), 8);
+
+            ctx.restore();
+        }
+
+        let lastTime = performance.now();
+        function gameLoop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            update(dt);
+            drawBackroom();
+            drawItems();
+            drawPlayer();
+            drawMonster();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = () => {
+            startIntroSequence();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

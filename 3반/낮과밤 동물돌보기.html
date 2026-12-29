@@ -132,13 +132,18 @@
         <div id="overlay-modal" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center p-6 text-center z-20">
             <div id="modal-icon" class="text-6xl mb-3">☀️🌙</div>
             <h1 id="modal-title" class="text-3xl sm:text-4xl font-black text-white mb-2">낮과 밤: 동물 돌보기 & 생존</h1>
-            <p id="modal-desc" class="text-slate-300 text-sm sm:text-base max-w-lg mb-5 leading-relaxed">
-                <strong class="text-amber-300">아침 (3분 30초):</strong> 작은 동물들을 찾아 <b>먹이(F)</b>와 <b>놀아주기(E)</b>로 돌봐주세요!<br>
-                <strong class="text-indigo-300">밤 (3분 30초):</strong> 거대해진 동물들을 피해 <b>미로</b> 또는 <b>병원</b>에서 살아남으세요.<br>
+            <p id="modal-desc" class="text-slate-300 text-sm sm:text-base max-w-lg mb-4 leading-relaxed">
+                <strong class="text-amber-300">아침 (1분 30초):</strong> 작은 동물들을 찾아 <b>먹이(F)</b>와 <b>놀아주기(E)</b>로 돌봐주세요!<br>
+                <strong class="text-indigo-300">밤 (1분 30초):</strong> 거대해진 동물들을 피해 <b>미로</b> 또는 <b>병원</b>에서 살아남으세요.<br>
                 <strong class="text-rose-400">4인 협동:</strong> 목숨 하트는 3개! 다친 친구에게 다가가 <b>[H / 스페이스]</b>로 하트를 채워줄 수 있어요.
             </p>
-            <div class="flex flex-wrap gap-2 justify-center mb-6 text-xs text-slate-300">
-                <span class="bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700">이동: 방향키 / WASD</span>
+            <div class="w-full max-w-xs mb-4">
+                <label for="player-name-input" class="block text-xs font-bold text-slate-300 mb-1.5">내 이름 정하기</label>
+                <input id="player-name-input" type="text" maxlength="8" value="나" placeholder="이름을 입력하세요"
+                    class="w-full px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white text-center font-bold focus:outline-none focus:border-amber-400 transition">
+            </div>
+            <div class="flex flex-wrap gap-2 justify-center mb-5 text-xs text-slate-300">
+                <span class="bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700">이동: 조이스틱 / 방향키 / WASD</span>
                 <span class="bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700">먹이주기: F</span>
                 <span class="bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700">놀아주기 / 치료: E / 스페이스</span>
             </div>
@@ -150,16 +155,15 @@
 
     <!-- 하단 액션 버튼 (PC/모바일 공용) -->
     <div class="w-full max-w-5xl flex justify-between items-center mt-3 px-2 z-10">
-        <!-- 모바일 조이스틱 -->
-        <div class="sm:hidden">
+        <!-- 조이스틱 (PC/모바일 공용) -->
+        <div class="flex items-center gap-3">
             <div id="joystick-zone"><div id="joystick-knob"></div></div>
+            <span class="hidden sm:inline text-xs font-bold text-slate-300">드래그/터치로 이동</span>
         </div>
 
         <!-- PC용 팁 -->
-        <div class="hidden sm:flex items-center gap-3 text-xs text-slate-300">
-            <span class="bg-slate-800/80 px-2.5 py-1 rounded-lg">플레이어 4명: <b>나(노랑)</b>, 민수(파랑), 지영(초록), 현우(보라)</span>
-            <span>•</span>
-            <span>하트가 깎인 친구 근처에서 <b>치료 버튼</b>을 누르면 하트를 채워줍니다!</span>
+        <div class="hidden md:flex items-center gap-3 text-xs text-slate-300">
+            <span class="bg-slate-800/80 px-2.5 py-1 rounded-lg">4인 협동: <b id="hud-user-name">나</b>(조종) + 민수, 지영, 현우(AI)</span>
         </div>
 
         <!-- 액션 버튼들 -->
@@ -203,8 +207,8 @@
         canvas.width = WORLD_W;
         canvas.height = WORLD_H;
 
-        // 시간 설정 (3분 30초 = 210초)
-        const PHASE_DURATION = 210;
+        // 시간 설정 (1분 30초 = 90초)
+        const PHASE_DURATION = 90;
 
         // 게임 상태
         let state = 'START'; // START, DAY, MAP_SELECT, NIGHT, GAMEOVER, VICTORY
@@ -260,12 +264,45 @@
             }
             grid[1][1] = 0;
             carve(1, 1);
-            // 순환로 추가 (갇힘 방지)
-            for (let i = 0; i < 16; i++) {
+            // 순환로 추가 (갇힘 방지) - 적은 수만 뚫어 구조물을 더 많이 유지
+            for (let i = 0; i < 6; i++) {
                 const r = 1 + Math.floor(Math.random() * (ROWS - 2));
                 const c = 1 + Math.floor(Math.random() * (COLS - 2));
                 grid[r][c] = 0;
             }
+            // 중앙 공간
+            for (let r = 5; r <= 7; r++) for (let c = 9; c <= 11; c++) grid[r][c] = 0;
+            // 추가 미로 구조물 배치 (숨을 곳 증가)
+            const extraWalls = [[2,5],[2,15],[6,3],[6,17],[10,5],[10,15]];
+            extraWalls.forEach(([r, c]) => { grid[r][c] = 1; });
+        }
+
+        function buildHospitalMap() {
+            currentMap = 'hospital';
+            grid = Array.from({ length: ROWS }, (_, r) =>
+                Array.from({ length: COLS }, (_, c) => (r === 0 || c === 0 || r === ROWS - 1 || c === COLS - 1) ? 1 : 0)
+            );
+            // 병원 복도와 병실 벽 구조
+            for (let c = 2; c <= COLS - 3; c++) {
+                if (c !== 4 && c !== 10 && c !== 16) {
+                    grid[4][c] = 1;
+                    grid[8][c] = 1;
+                }
+            }
+            for (let r = 1; r <= ROWS - 2; r++) {
+                if (r !== 2 && r !== 6 && r !== 10) {
+                    grid[r][7] = 1;
+                    grid[r][13] = 1;
+                }
+            }
+            // 로비 기둥 및 병실 침대/가구 구조물 대폭 추가
+            const props = [
+                [6,10], [2,3], [2,5], [2,10], [2,15], [2,17],
+                [6,2], [6,5], [6,15], [6,18],
+                [10,3], [10,5], [10,10], [10,15], [10,17]
+            ];
+            props.forEach(([r, c]) => { grid[r][c] = 1; });
+        }
             // 중앙 공간
             for (let r = 5; r <= 7; r++) for (let c = 9; c <= 11; c++) grid[r][c] = 0;
         }
@@ -319,6 +356,12 @@
         function initGame() {
             totalCared = 0;
             floatingTexts = [];
+            const nameInput = document.getElementById('player-name-input');
+            const customName = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : "나";
+            PLAYER_META[0].name = customName;
+            const hudUserName = document.getElementById('hud-user-name');
+            if (hudUserName) hudUserName.textContent = customName;
+
             players = PLAYER_META.map((meta, idx) => ({
                 ...meta,
                 x: TILE * (2 + (idx % 2) * 1.2),
@@ -768,40 +811,40 @@
         // 키보드 이벤트
         window.addEventListener('keydown', e => {
             keys[e.code] = true;
-            if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
-            if (e.code === 'KeyF') doFeed();
-            if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'KeyH') doPlayOrHeal();
-        });
-        window.addEventListener('keyup', e => { keys[e.code] = false; });
-
-        document.getElementById('btn-feed').addEventListener('click', doFeed);
-        document.getElementById('btn-play').addEventListener('click', doPlayOrHeal);
-
-        // 모바일 조이스틱
+        // 모바일/PC 공용 조이스틱
         const joyZone = document.getElementById('joystick-zone');
         const joyKnob = document.getElementById('joystick-knob');
         let joyCenter = { x: 0, y: 0 };
-        joyZone.addEventListener('touchstart', e => {
+
+        function joyStart(e) {
             e.preventDefault();
             joyActive = true;
             const rect = joyZone.getBoundingClientRect();
             joyCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-        }, { passive: false });
-        joyZone.addEventListener('touchmove', e => {
+            joyMove(e);
+        }
+        function joyMove(e) {
             if (!joyActive) return;
-            const t = e.touches[0];
+            const t = e.touches ? e.touches[0] : e;
             const dx = t.clientX - joyCenter.x, dy = t.clientY - joyCenter.y;
             const dist = Math.min(32, Math.hypot(dx, dy));
             const a = Math.atan2(dy, dx);
             const kx = Math.cos(a) * dist, ky = Math.sin(a) * dist;
             joyKnob.style.transform = `translate(${kx}px, ${ky}px)`;
             joyVec = { x: kx / 32, y: ky / 32 };
-        }, { passive: false });
-        joyZone.addEventListener('touchend', () => {
+        }
+        function joyEnd() {
             joyActive = false;
             joyKnob.style.transform = 'translate(0,0)';
             joyVec = { x: 0, y: 0 };
-        });
+        }
+
+        joyZone.addEventListener('touchstart', joyStart, { passive: false });
+        joyZone.addEventListener('touchmove', joyMove, { passive: false });
+        joyZone.addEventListener('touchend', joyEnd);
+        joyZone.addEventListener('mousedown', joyStart);
+        window.addEventListener('mousemove', joyMove);
+        window.addEventListener('mouseup', joyEnd);
 
         startBtn.addEventListener('click', () => {
             overlayModal.classList.add('hidden');

@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>뒤돌아보지 마</title>
+<meta name="claude:search" content="동굴에 갇힌 지안이 복수하는 공포 미로 게임. 조이스틱으로 움직여 기억 조각을 모으고 괴물을 물리친다. 뒤에서 부르는 목소리에 돌아보면 안 된다. 초급, 중급, 고급, 시크릿 단계가 있다.">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;--bg:#0d1620;--rock:#263644;--ink:#e6edf0;--lamp:#f0b35a;--tear:#8fd0ee;--dread:#c4495a;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box;margin:0;user-select:none;-webkit-user-select:none}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:'Gowun Batang',serif;text-align:center;overflow:hidden}
+.scr{display:none;height:100%;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;overflow:auto}
+.scr.on{display:flex}
+h1{font-size:2rem}
+p{line-height:1.8;max-width:30em;word-break:keep-all}
+button{font:inherit;color:var(--ink);background:var(--rock);border:1px solid #4a6172;border-radius:8px;padding:11px 22px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--lamp)}
+button:disabled{opacity:.4;cursor:default}
+#levels button{width:220px}
+.warn{color:var(--dread);font-weight:700}
+#art{width:min(100%,320px);max-height:45vh;object-fit:contain}
+#game{justify-content:flex-start;gap:6px;padding:8px;overflow:hidden;position:relative;touch-action:none}
+#hud{width:100%;max-width:420px;display:flex;justify-content:space-between;align-items:center;font-size:.9rem}
+#hud button{padding:4px 10px}
+#map{flex:1;min-height:0;width:100%;object-fit:contain}
+#pad{width:120px;height:120px;flex:none;border-radius:50%;border:2px solid #4a6172;position:relative;touch-action:none}
+#knob{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:var(--lamp);pointer-events:none}
+#voice{display:none;position:absolute;top:35%;left:8%;right:8%;padding:16px;background:#190b12ee;border:1px solid var(--dread);border-radius:8px;font-size:1.3rem}
+#voice button{display:block;margin:12px auto 0;font-size:1rem}
+</style>
+</head>
+<body>
+<section id="story" class="scr on">
+  <canvas id="art" width="320" height="260" aria-label="동굴에서 사진을 보며 우는 지안"></canvas>
+  <p id="line" aria-live="polite"></p>
+  <button id="next">다음</button>
+</section>
+<section id="intro" class="scr">
+  <h1>지안의 복수를 도와주세요</h1>
+  <p>기억 조각을 모두 모으면 지안의 눈물이 빛이 됩니다. 그때 괴물에게 다가가 모두 물리치세요.</p>
+  <p class="warn">주의! 몬스터를 피하세요!<br>“나 민준이야, 뒤돌아봐…”<br>남자 목소리가 들려도 뒤돌아보지 마세요.<br>당신은 무사하지 못할 거예요.</p>
+  <p>목소리가 들리는 동안에는 가던 방향의 반대쪽으로 움직이지 마세요. 멈추거나 앞, 옆으로 가는 건 괜찮아요.</p>
+  <button id="go">게임 시작</button>
+</section>
+<section id="menu" class="scr">
+  <h1>난이도 선택</h1>
+  <div id="levels" style="display:grid;gap:10px"></div>
+  <button id="again">이야기 다시 보기</button>
+</section>
+<section id="game" class="scr">
+  <div id="hud"><button id="quit">나가기</button><span id="info"></span></div>
+  <canvas id="map" width="352" height="480"></canvas>
+  <div id="pad" aria-label="조이스틱"><div id="knob"></div></div>
+  <div id="voice" role="alert">“나 민준이야… 뒤돌아봐…”<button id="look">뒤돌아보기</button></div>
+</section>
+<section id="end" class="scr">
+  <h1 id="etitle"></h1><p id="etext"></p>
+  <button id="retry"></button><button id="toMenu">난이도 선택</button>
+</section>
+<script>
+const $=id=>document.getElementById(id);
+const show=id=>document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));
+const T=32,W=11,H=15;
+
+/* 이야기 */
+const lines=['차가운 동굴 속. 지안은 혼자 갇혀 울고 있었다.','떨리는 손으로 꺼낸 것은 남자친구 민준과 찍은 사진.','“민준아…”','사진 위로 눈물 한 방울이 떨어졌다.'];
+let step=0;
+const art=$('art').getContext('2d');
+$('line').textContent=lines[0];
+$('next').onclick=()=>{ if(++step<lines.length)$('line').textContent=lines[step]; else show('intro'); };
+function box(c,col,x,y,w,h){c.fillStyle=col;c.fillRect(x,y,w,h)}
+function dot(c,col,x,y,r){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+function drawStory(t){
+  const c=art,s=matchMedia('(prefers-reduced-motion: reduce)').matches?0:Math.sin(t/45)*1.5;
+  box(c,'#0d1620',0,0,320,260);
+  dot(c,'#1b2a37',160,150,140);
+  if(step===0){ // 웅크린 지안
+    dot(c,'#2a1d22',160,105,40); dot(c,'#e8bfa0',160,115,29);
+    box(c,'#7d5a86',122,142,76,70); box(c,'#2a1d22',122,108,14,60); box(c,'#2a1d22',184,108,14,60);
+    box(c,'#2a1d22',146,114,10,3); box(c,'#2a1d22',164,114,10,3);
+    dot(c,'#8fd0ee',148,124+(t/15)%18,3); dot(c,'#8fd0ee',174,124+(t/15+9)%18,3);
+  }else{ // 사진을 든 손
+    c.save(); c.translate(s,s/2);
+    box(c,'#eee6d6',70,45,180,160); box(c,'#86a9bd',82,57,156,118);
+    dot(c,'#2a1d22',130,105,25); dot(c,'#e8bfa0',130,110,19); box(c,'#7d5a86',105,130,50,45);
+    dot(c,'#1c1c22',192,93,23); dot(c,'#e8bfa0',192,101,19); box(c,'#3d5a4a',167,121,50,54);
+    c.fillStyle='#263644';c.font='16px serif';c.textAlign='center';c.fillText('지안 ♥ 민준',160,196);
+    dot(c,'#e8bfa0',68,185,22); dot(c,'#e8bfa0',252,185,22);
+    box(c,'#e8bfa0',56,190,26,80); box(c,'#e8bfa0',238,190,26,80);
+    c.restore();
+    if(step===3){const y=Math.min(100,(t/8)%160);
+      if(y<100)dot(c,'#8fd0ee',192,y,7);
+      else{c.strokeStyle='#8fd0ee';c.lineWidth=3;c.beginPath();c.arc(192,101,8+(t/40)%9,0,7);c.stroke();dot(c,'#8fd0ee99',192,101,8)}}
+  }
+}
+
+/* 단계 */
+const LV=[
+ {n:'초급',m:2,sp:1.1,shard:3,chase:.2,gap:[14,20],light:150},
+ {n:'중급',m:3,sp:1.5,shard:4,chase:.4,gap:[10,16],light:120},
+ {n:'고급',m:4,sp:1.9,shard:5,chase:.6,gap:[8,13],light:100},
+ {n:'시크릿',m:5,sp:2.1,shard:6,chase:.7,gap:[5,9],light:80}];
+let cleared=0; try{cleared=+localStorage.getItem('jian')||0}catch(e){}
+function menu(){
+  run=false;hush();
+  $('levels').innerHTML='';
+  LV.forEach((l,i)=>{const b=document.createElement('button');
+    b.disabled=i>cleared;
+    b.textContent=(i===3&&b.disabled?'???':l.n)+(b.disabled?' (잠김)':i<cleared?' ✓':'');
+    b.onclick=()=>start(i);$('levels').appendChild(b)});
+  show('menu');
+}
+$('go').onclick=$('toMenu').onclick=$('quit').onclick=menu;
+$('again').onclick=()=>{step=0;$('line').textContent=lines[0];show('story')};
+
+/* 게임 */
+const ctx=$('map').getContext('2d');
+let run=false,lv=0,grid,p,mons,shards,face,joy={x:0,y:0},keys={},vt,va,power;
+const rnd=n=>Math.random()*n|0;
+const wall=(x,y)=>x<0||y<0||x>=W||y>=H||grid[y][x];
+const D=[[1,0],[-1,0],[0,1],[0,-1]];
+function maze(){
+  grid=Array.from({length:H},()=>Array(W).fill(1));
+  const st=[[1,1]];grid[1][1]=0;
+  while(st.length){
+    const [x,y]=st[st.length-1];
+    const n=D.filter(([a,b])=>{const i=x+a*2,j=y+b*2;return i>0&&j>0&&i<W-1&&j<H-1&&grid[j][i]});
+    if(!n.length){st.pop();continue}
+    const [a,b]=n[rnd(n.length)];grid[y+b][x+a]=grid[y+b*2][x+a*2]=0;st.push([x+a*2,y+b*2]);
+  }
+  for(let k=0;k<20;){const x=1+rnd(W-2),y=1+rnd(H-2);if((x+y)%2){grid[y][x]=0;k++}}
+}
+function far(used){
+  let x,y;
+  do{x=1+rnd(W-2);y=1+rnd(H-2)}while(grid[y][x]||x+y<9||used.some(u=>(u.x|0)===x&&(u.y|0)===y));
+  return{x:x+.5,y:y+.5};
+}
+function start(i){
+  lv=i;const l=LV[i];maze();
+  p={x:1.5,y:1.5};face={x:grid[1][2]?0:1,y:grid[1][2]?1:0};
+  shards=[];for(let k=0;k<l.shard;k++)shards.push(far(shards));
+  mons=[];for(let k=0;k<l.m;k++){const m=far(mons);m.tx=m.x;m.ty=m.y;mons.push(m)}
+  power=false;hush();vt=l.gap[0];joy={x:0,y:0};keys={};knob(0,0);
+  run=true;show('game');
+}
+function hush(){va=0;$('voice').style.display='none';if(window.speechSynthesis)speechSynthesis.cancel()}
+function call(){
+  va=4;$('voice').style.display='block';
+  if(window.speechSynthesis){const u=new SpeechSynthesisUtterance('나 민준이야. 뒤돌아봐.');u.lang='ko-KR';u.pitch=.3;u.rate=.75;speechSynthesis.speak(u)}
+  if(navigator.vibrate)navigator.vibrate(200);
+}
+function finish(win,why){
+  run=false;hush();
+  if(win&&lv>=cleared){cleared=lv+1;try{localStorage.setItem('jian',cleared)}catch(e){}}
+  $('etitle').textContent=win?(lv===3?'진짜 끝':'복수 성공'):'무사하지 못했어요';
+  $('etext').textContent=win?(lv===3?'마지막 괴물이 사라지자 동굴 입구에서 빛이 들어왔다. “지안아!” 이번에는 앞에서 들려온, 진짜 민준의 목소리였다.':lv===2?'시크릿 단계가 열렸어요. 그 목소리의 정체를 끝까지 쫓아가세요.':'다음 단계가 열렸어요.'):why;
+  $('retry').textContent=win&&lv<3?'다음 단계':'다시 하기';
+  $('retry').onclick=()=>start(win&&lv<3?lv+1:lv);
+  show('end');
+}
+const DIE='뒤를 돌아본 순간, 그곳에 있던 것은 민준이 아니었습니다.';
+$('look').onclick=()=>finish(false,DIE);
+
+function update(dt){
+  const l=LV[lv];
+  let x=joy.x+((keys.arrowright||keys.d)?1:0)-((keys.arrowleft||keys.a)?1:0);
+  let y=joy.y+((keys.arrowdown||keys.s)?1:0)-((keys.arrowup||keys.w)?1:0);
+  const len=Math.hypot(x,y);
+  if(len>.2){
+    x/=Math.max(1,len);y/=Math.max(1,len);
+    const u=Math.hypot(x,y);
+    if(va&&(x*face.x+y*face.y)/u<-.6)return finish(false,DIE);
+    if(!va)face={x:x/u,y:y/u};
+    const r=.28,hit=(a,b)=>[[-r,-r],[r,-r],[-r,r],[r,r]].some(([i,j])=>wall(Math.floor(a+i),Math.floor(b+j)));
+    const nx=p.x+x*3*dt,ny=p.y+y*3*dt;
+    if(!hit(nx,p.y))p.x=nx; else if(Math.abs(y)<.5)p.y+=Math.sign((p.y|0)+.5-p.y)*dt*2;
+    if(!hit(p.x,ny))p.y=ny; else if(Math.abs(x)<.5)p.x+=Math.sign((p.x|0)+.5-p.x)*dt*2;
+  }
+  if(va){va=Math.max(0,va-dt);if(!va){$('voice').style.display='none';vt=l.gap[0]+rnd(l.gap[1]-l.gap[0])}}
+  else if((vt-=dt)<=0)call();
+
+  shards=shards.filter(s=>Math.hypot(s.x-p.x,s.y-p.y)>.5);
+  if(!shards.length)power=true;
+  for(const m of mons){
+    let d=Math.hypot(m.tx-m.x,m.ty-m.y),s=l.sp*dt*(power?.7:1);
+    if(d<=s){
+      m.x=m.tx;m.y=m.ty;
+      let o=D.map(([a,b])=>({x:m.x+a,y:m.y+b})).filter(q=>!wall(q.x|0,q.y|0));
+      const dist=q=>Math.hypot(q.x-p.x,q.y-p.y);
+      let q=o[rnd(o.length)];
+      if(Math.random()<l.chase)q=o.sort((a,b)=>(dist(a)-dist(b))*(power?-1:1))[0];
+      m.tx=q.x;m.ty=q.y;
+    }else{m.x+=(m.tx-m.x)/d*s;m.y+=(m.ty-m.y)/d*s}
+    if(Math.hypot(m.x-p.x,m.y-p.y)<.6){
+      if(power)m.dead=true;else return finish(false,'괴물에게 붙잡혔어요. 기억 조각을 다 모으기 전에는 피해야 해요.');
+    }
+  }
+  mons=mons.filter(m=>!m.dead);
+  if(!mons.length)return finish(true);
+  $('info').textContent=LV[lv].n+' | '+(power?'남은 괴물 '+mons.length+' (공격!)':'남은 조각 '+shards.length);
+}
+function draw(t){
+  const c=ctx;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    box(c,grid[y][x]?'#263644':'#121e29',x*T,y*T,T,T);
+    if(grid[y][x])box(c,'#344859',x*T+3,y*T+3,T-12,5);
+  }
+  const px=p.x*T,py=p.y*T,R=LV[lv].light*(power?1.5:1);
+  const g=c.createRadialGradient(px,py,30,px,py,R);
+  g.addColorStop(0,'#0000');g.addColorStop(1,'#03070bf5');
+  box(c,g,0,0,352,480);
+  for(const s of shards){const x=s.x*T,y=s.y*T,r=7+Math.sin(t/200);
+    c.fillStyle='#8fd0ee';c.beginPath();c.moveTo(x,y-r);c.lineTo(x+r*.7,y);c.lineTo(x,y+r);c.lineTo(x-r*.7,y);c.fill()}
+  for(const m of mons){const x=m.x*T,y=m.y*T; // 어둠 속에서도 눈은 보인다
+    if(power||Math.hypot(x-px,y-py)<R)dot(c,power?'#6a7f91':'#5b2338',x,y,12);
+    dot(c,'#ff5d6c',x-5,y-3,2.5);dot(c,'#ff5d6c',x+5,y-3,2.5)}
+  if(power)dot(c,'#8fd0ee55',px,py,18);
+  dot(c,'#2a1d22',px,py,11);dot(c,'#e8bfa0',px+face.x*4,py+face.y*4,7);
+}
+
+/* 조작 */
+const pad=$('pad');let pid=null;
+function knob(x,y){$('knob').style.transform=`translate(${x*35}px,${y*35}px)`}
+function move(e){
+  const r=pad.getBoundingClientRect();
+  let x=(e.clientX-r.left-r.width/2)/40,y=(e.clientY-r.top-r.height/2)/40;
+  const d=Math.max(1,Math.hypot(x,y));joy={x:x/d,y:y/d};knob(joy.x,joy.y);
+}
+pad.onpointerdown=e=>{pid=e.pointerId;pad.setPointerCapture(pid);move(e)};
+pad.onpointermove=e=>{if(e.pointerId===pid)move(e)};
+pad.onpointerup=pad.onpointercancel=()=>{pid=null;joy={x:0,y:0};knob(0,0)};
+onkeydown=e=>{const k=e.key.toLowerCase();keys[k]=true;if(run&&k.startsWith('arrow'))e.preventDefault()};
+onkeyup=e=>keys[e.key.toLowerCase()]=false;
+onblur=()=>keys={};
+
+let last=0;
+function loop(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  if(run){update(dt);if(run)draw(t)}else if($('story').classList.contains('on'))drawStory(t);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

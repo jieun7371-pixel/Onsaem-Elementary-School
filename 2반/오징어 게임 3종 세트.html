@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오징어 서바이벌 3종 게임</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-title {
+            font-family: 'Black Han Sans', sans-serif;
+        }
+        /* 오징어게임 핑크 & 틸 테마 */
+        .bg-squid-pink { background-color: #ec4899; }
+        .text-squid-pink { color: #ec4899; }
+        .bg-squid-teal { background-color: #0f766e; }
+        .border-squid-pink { border-color: #ec4899; }
+
+        /* 버튼 입체감 */
+        .btn-game {
+            transition: all 0.12s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.4);
+        }
+        .btn-game:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+        }
+
+        /* 레이저 발사 애니메이션 */
+        @keyframes laserFlash {
+            0% { opacity: 0; stroke-width: 2; }
+            20% { opacity: 1; stroke-width: 14; }
+            80% { opacity: 0.9; stroke-width: 10; }
+            100% { opacity: 0; stroke-width: 2; }
+        }
+        .laser-active {
+            animation: laserFlash 0.5s ease-out forwards;
+        }
+
+        /* 화면 흔들림 (피격/탈락 연출) */
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-8px, 6px); }
+            40% { transform: translate(8px, -6px); }
+            60% { transform: translate(-6px, -4px); }
+            80% { transform: translate(6px, 4px); }
+        }
+        .screen-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+
+        /* 붉은 섬광 오버레이 */
+        @keyframes redFlash {
+            0% { opacity: 0.6; }
+            100% { opacity: 0; }
+        }
+        .red-flash {
+            animation: redFlash 0.4s ease-out forwards;
+        }
+
+        /* 캔버스 반응형 */
+        canvas {
+            display: block;
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-3 sm:p-5">
+
+    <!-- 붉은 피격 섬광 효과 -->
+    <div id="flash-overlay" class="fixed inset-0 bg-red-600 pointer-events-none opacity-0 z-50"></div>
+
+    <!-- 상단 헤더 & 네비게이션 -->
+    <header class="w-full max-w-4xl bg-slate-800/90 border-2 border-pink-500/50 rounded-2xl p-3 sm:p-4 mb-4 flex flex-wrap justify-between items-center gap-3 shadow-lg">
+        <div class="flex items-center gap-3 cursor-pointer" onclick="showScreen('menu')">
+            <div class="flex items-center gap-1 text-pink-500 font-black text-xl sm:text-2xl">
+                <span>○</span><span>△</span><span>□</span>
+            </div>
+            <h1 class="font-title text-xl sm:text-2xl tracking-wide text-white">오징어 서바이벌</h1>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="showScreen('rlgl')" class="text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-pink-600 transition">무궁화</button>
+            <button onclick="showScreen('dalgona')" class="text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-amber-600 transition">달고나</button>
+            <button onclick="showScreen('tag')" class="text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-teal-600 transition">술래잡기</button>
+        </div>
+    </header>
+
+    <!-- 메인 컨테이너 -->
+    <main id="game-container" class="w-full max-w-4xl bg-slate-800/95 border-4 border-slate-700 rounded-3xl p-4 sm:p-6 shadow-2xl relative overflow-hidden">
+
+        <!-- 0. 메인 메뉴 화면 -->
+        <section id="screen-menu" class="flex flex-col items-center py-6">
+            <div class="text-center mb-8">
+                <div class="inline-block bg-pink-500/20 text-pink-400 border border-pink-500/40 px-4 py-1 rounded-full text-xs font-bold mb-3">
+                    ⚠️ 움직이거나 깨지면 거대 인형 레이저 발사!
+                </div>
+                <h2 class="font-title text-4xl sm:text-5xl text-white mb-2">게임을 선택하세요</h2>
+                <p class="text-slate-400 text-sm sm:text-base">세 가지 서바이벌 게임에서 끝까지 살아남으세요.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
+                <!-- 게임 1 카드 -->
+                <button onclick="showScreen('rlgl')" class="btn-game group bg-gradient-to-b from-slate-700 to-slate-900 border-2 border-pink-500/60 hover:border-pink-400 rounded-2xl p-6 text-center flex flex-col items-center">
+                    <div class="text-5xl mb-3 group-hover:scale-110 transition">🌳</div>
+                    <h3 class="font-title text-2xl text-pink-400 mb-2">무궁화 꽃이 피었습니다</h3>
+                    <p class="text-xs text-slate-300 leading-relaxed">거대한 여자가 뒤돌아볼 때 움직이면 눈에서 붉은 레이저가 나와 아웃!</p>
+                </button>
+
+                <!-- 게임 2 카드 -->
+                <button onclick="showScreen('dalgona')" class="btn-game group bg-gradient-to-b from-slate-700 to-slate-900 border-2 border-amber-500/60 hover:border-amber-400 rounded-2xl p-6 text-center flex flex-col items-center">
+                    <div class="text-5xl mb-3 group-hover:scale-110 transition">🍯</div>
+                    <h3 class="font-title text-2xl text-amber-400 mb-2">달고나 뽑기</h3>
+                    <p class="text-xs text-slate-300 leading-relaxed">선을 따라 조심조심 긁어내세요! 달고나가 깨지면 즉시 레이저 아웃!</p>
+                </button>
+
+                <!-- 게임 3 카드 -->
+                <button onclick="showScreen('tag')" class="btn-game group bg-gradient-to-b from-slate-700 to-slate-900 border-2 border-teal-500/60 hover:border-teal-400 rounded-2xl p-6 text-center flex flex-col items-center">
+                    <div class="text-5xl mb-3 group-hover:scale-110 transition">🏃</div>
+                    <h3 class="font-title text-2xl text-teal-400 mb-2">오징어 술래잡기</h3>
+                    <p class="text-xs text-slate-300 leading-relaxed">거대 인형과 요원 술래들을 피해 30초 동안 끝까지 도망치세요!</p>
+                </button>
+            </div>
+        </section>
+
+        <!-- 1. 무궁화 꽃이 피었습니다 -->
+        <section id="screen-rlgl" class="hidden flex-col items-center">
+            <div class="w-full flex justify-between items-center mb-3 bg-slate-900/70 p-3 rounded-xl border border-slate-700">
+                <div>
+                    <span id="rlgl-status" class="font-title text-lg sm:text-xl text-emerald-400">준비...</span>
+                </div>
+                <div class="flex items-center gap-4 text-sm font-bold">
+                    <span class="text-slate-300">거리: <b id="rlgl-dist" class="text-white">0%</b></span>
+                    <span class="text-slate-300">시간: <b id="rlgl-timer" class="text-amber-400">30s</b></span>
+                </div>
+            </div>
+
+            <!-- 게임 경기장 (SVG로 거대 나무 + 거대 인형 + 레이저 + 플레이어) -->
+            <div class="w-full relative rounded-2xl overflow-hidden border-2 border-slate-600 bg-gradient-to-b from-sky-300 via-sky-200 to-amber-200 h-[340px] sm:h-[380px]">
+                <svg id="rlgl-svg" viewBox="0 0 800 360" class="w-full h-full">
+                    <!-- 먼 산 & 하늘 -->
+                    <rect x="0" y="0" width="800" height="220" fill="#bae6fd" />
+                    <path d="M0,220 L800,220 L800,360 L0,360 Z" fill="#e5c07b" />
+                    <!-- 결승선 -->
+                    <line x1="650" y1="220" x2="780" y2="360" stroke="#ef4444" stroke-width="6" stroke-dasharray="12 8" />
+                    <line x1="680" y1="220" x2="680" y2="360" stroke="transparent" />
+
+                    <!-- 거대한 나무 (오른쪽 끝) -->
+                    <g transform="translate(690, 20)">
+                        <rect x="35" y="130" width="40" height="120" fill="#5c4033" rx="6" />
+                        <circle cx="55" cy="95" r="65" fill="#2e7d32" />
+                        <circle cx="20" cy="115" r="45" fill="#388e3c" />
+                        <circle cx="90" cy="115" r="45" fill="#1b5e20" />
+                    </g>
+
+                    <!-- 거대한 영희 인형 (나무 앞) -->
+                    <g id="rlgl-doll" transform="translate(640, 80)">
+                        <!-- 양갈래 머리 -->
+                        <circle cx="15" cy="52" r="14" fill="#1e293b" />
+                        <circle cx="75" cy="52" r="14" fill="#1e293b" />
+                        <!-- 주황 원피스 & 노란 셔츠 -->
+                        <path d="M25,105 L65,105 L80,195 L10,195 Z" fill="#ea580c" />
+                        <rect x="28" y="88" width="34" height="30" rx="5" fill="#facc15" />
+                        <!-- 머리 -->
+                        <circle cx="45" cy="55" r="28" fill="#fcd5b5" />
+                        <!-- 앞머리 -->
+                        <path d="M18,52 C18,22 72,22 72,52 Z" fill="#1e293b" />
+                        <!-- 눈 (앞을 볼 때만 빛남) -->
+                        <g id="rlgl-doll-face">
+                            <circle cx="35" cy="54" r="5" fill="#111827" />
+                            <circle cx="55" cy="54" r="5" fill="#111827" />
+                            <circle id="rlgl-eye-l" cx="35" cy="54" r="3" fill="#ef4444" opacity="0" />
+                            <circle id="rlgl-eye-r" cx="55" cy="54" r="3" fill="#ef4444" opacity="0" />
+                            <path d="M38,68 Q45,74 52,68" fill="none" stroke="#b91c1c" stroke-width="2.5" />
+                        </g>
+                    </g>
+
+                    <!-- AI 참가자들 -->
+                    <g id="rlgl-bots"></g>
+
+                    <!-- 플레이어 (456번 초록 체육복) -->
+                    <g id="rlgl-player" transform="translate(50, 270)">
+                        <rect x="0" y="0" width="26" height="40" rx="6" fill="#0f766e" stroke="#fff" stroke-width="1.5" />
+                        <circle cx="13" cy="-12" r="12" fill="#fcd5b5" stroke="#0f766e" stroke-width="1.5" />
+                        <text x="13" y="25" font-size="10" fill="white" font-weight="bold" text-anchor="middle">456</text>
+                    </g>
+
+                    <!-- 레이저 빔 레이어 -->
+                    <line id="rlgl-laser-l" x1="675" y1="134" x2="60" y2="270" stroke="#ff0000" stroke-width="0" opacity="0" stroke-linecap="round" />
+                    <line id="rlgl-laser-r" x1="695" y1="134" x2="60" y2="270" stroke="#ff0000" stroke-width="0" opacity="0" stroke-linecap="round" />
+                </svg>
+
+                <!-- 결과 오버레이 -->
+                <div id="rlgl-overlay" class="hidden absolute inset-0 bg-slate-900/80 flex flex-col items-center justify-center p-4 text-center">
+                    <div id="rlgl-overlay-emoji" class="text-5xl mb-2">💥</div>
+                    <h3 id="rlgl-overlay-title" class="font-title text-3xl text-red-500 mb-2">아웃!</h3>
+                    <p id="rlgl-overlay-desc" class="text-slate-200 mb-4 text-sm">거대 인형의 레이저에 맞았습니다!</p>
+                    <button onclick="startRLGL()" class="btn-game bg-pink-500 hover:bg-pink-600 text-white font-bold px-8 py-2.5 rounded-full">다시 도전하기</button>
+                </div>
+            </div>
+
+            <!-- 조작 버튼 (모바일 & PC 공용) -->
+            <div class="mt-4 w-full flex flex-col sm:flex-row items-center justify-center gap-3">
+                <button id="btn-rlgl-start" onclick="startRLGL()" class="btn-game bg-emerald-500 hover:bg-emerald-600 text-white font-title text-xl px-10 py-3 rounded-2xl">
+                    ▶ 게임 시작
+                </button>
+                <button id="btn-rlgl-run"
+                    onmousedown="setRLGLMove(true)" onmouseup="setRLGLMove(false)" onmouseleave="setRLGLMove(false)"
+                    ontouchstart="setRLGLMove(true); event.preventDefault();" ontouchend="setRLGLMove(false)"
+                    class="hidden btn-game bg-pink-500 active:bg-pink-700 text-white font-title text-2xl px-12 py-4 rounded-2xl w-full sm:w-auto">
+                    🏃 꾹 눌러서 달리기! (스페이스바)
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. 달고나 뽑기 -->
+        <section id="screen-dalgona" class="hidden flex-col items-center">
+            <div class="w-full flex flex-wrap justify-between items-center mb-3 bg-slate-900/70 p-3 rounded-xl border border-slate-700 gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="font-title text-lg text-amber-400">달고나 모양:</span>
+                    <button onclick="initDalgona('circle')" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-600/40 hover:bg-amber-500 border border-amber-400">원 ○</button>
+                    <button onclick="initDalgona('triangle')" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-600/40 hover:bg-amber-500 border border-amber-400">세모 △</button>
+                    <button onclick="initDalgona('star')" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-600/40 hover:bg-amber-500 border border-amber-400">별 ★</button>
+                </div>
+                <div class="flex items-center gap-4 text-sm font-bold">
+                    <span class="text-slate-300">진행도: <b id="dalgona-prog" class="text-emerald-400">0%</b></span>
+                    <span class="text-slate-300">균열: <b id="dalgona-crack" class="text-red-400">0 / 3</b></span>
+                </div>
+            </div>
+
+            <div class="relative w-full max-w-md aspect-square bg-slate-900 rounded-3xl border-4 border-amber-700/60 overflow-hidden flex items-center justify-center shadow-inner">
+                <!-- 뒤쪽에 숨어 지켜보는 거대 영희 (깨지면 레이저 발사!) -->
+                <svg id="dalgona-doll" viewBox="0 0 200 200" class="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-32 opacity-30 pointer-events-none transition-opacity duration-200">
+                    <circle cx="100" cy="70" r="45" fill="#fcd5b5" />
+                    <path d="M55,65 C55,25 145,25 145,65 Z" fill="#1e293b" />
+                    <circle cx="82" cy="70" r="7" fill="#111827" />
+                    <circle cx="118" cy="70" r="7" fill="#111827" />
+                    <circle id="dg-eye-l" cx="82" cy="70" r="5" fill="#ef4444" opacity="0" />
+                    <circle id="dg-eye-r" cx="118" cy="70" r="5" fill="#ef4444" opacity="0" />
+                </svg>
+
+                <canvas id="dalgona-canvas" class="w-full h-full cursor-crosshair z-10"></canvas>
+
+                <!-- 레이저 오버레이 SVG -->
+                <svg id="dalgona-laser-svg" viewBox="0 0 400 400" class="absolute inset-0 w-full h-full pointer-events-none z-20">
+                    <line id="dg-laser-l" x1="182" y1="60" x2="200" y2="220" stroke="#ff0000" stroke-width="0" opacity="0" />
+                    <line id="dg-laser-r" x1="218" y1="60" x2="200" y2="220" stroke="#ff0000" stroke-width="0" opacity="0" />
+                </svg>
+
+                <!-- 결과 오버레이 -->
+                <div id="dalgona-overlay" class="hidden absolute inset-0 bg-slate-900/85 flex flex-col items-center justify-center p-4 text-center z-30">
+                    <div id="dg-overlay-emoji" class="text-5xl mb-2">💥</div>
+                    <h3 id="dg-overlay-title" class="font-title text-3xl text-red-500 mb-2">달고나가 깨졌습니다!</h3>
+                    <p id="dg-overlay-desc" class="text-slate-200 mb-4 text-sm">거대한 여자의 눈에서 레이저가 나와 아웃되었습니다.</p>
+                    <button onclick="initDalgona(currentDalgonaShape)" class="btn-game bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold px-8 py-2.5 rounded-full">다시 뽑기</button>
+                </div>
+            </div>
+            <p class="text-xs text-slate-400 mt-3 text-center">💡 마우스나 손가락으로 <b>검은 선을 따라</b> 천천히 긁어내세요. 선 밖으로 벗어나면 금이 갑니다!</p>
+        </section>
+
+        <!-- 3. 오징어 술래잡기 -->
+        <section id="screen-tag" class="hidden flex-col items-center">
+            <div class="w-full flex justify-between items-center mb-3 bg-slate-900/70 p-3 rounded-xl border border-slate-700">
+                <div class="font-title text-lg text-teal-400">30초 동안 도망쳐라!</div>
+                <div class="flex items-center gap-4 text-sm font-bold">
+                    <span class="text-slate-300">생존 시간: <b id="tag-timer" class="text-amber-400">30.0s</b></span>
+                    <span class="text-slate-300">술래 수: <b id="tag-enemies" class="text-pink-400">3명</b></span>
+                </div>
+            </div>
+
+            <div class="relative w-full h-[360px] bg-slate-900 rounded-2xl border-2 border-teal-600/60 overflow-hidden">
+                <canvas id="tag-canvas" class="w-full h-full"></canvas>
+
+                <div id="tag-overlay" class="hidden absolute inset-0 bg-slate-900/85 flex flex-col items-center justify-center p-4 text-center">
+                    <div id="tag-overlay-emoji" class="text-5xl mb-2">😱</div>
+                    <h3 id="tag-overlay-title" class="font-title text-3xl text-red-500 mb-2">잡혔습니다!</h3>
+                    <p id="tag-overlay-desc" class="text-slate-200 mb-4 text-sm">술래에게 잡혀 아웃되었습니다.</p>
+                    <button onclick="startTagGame()" class="btn-game bg-teal-500 hover:bg-teal-600 text-white font-bold px-8 py-2.5 rounded-full">다시 도망치기</button>
+                </div>
+            </div>
+
+            <div class="mt-3 flex flex-wrap items-center justify-between w-full gap-2">
+                <p class="text-xs text-slate-400">🕹️ 이동: <b>방향키 / WASD</b> 또는 경기장 안을 <b>드래그/터치</b></p>
+                <button onclick="startTagGame()" class="btn-game bg-teal-500 hover:bg-teal-600 text-white font-title text-lg px-6 py-2 rounded-xl">
+                    ▶ 술래잡기 시작
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /* 공통 연출 함수: 화면 흔들림 & 붉은 섬광 */
+        function triggerEliminationFX() {
+            const container = document.getElementById('game-container');
+            const flash = document.getElementById('flash-overlay');
+            container.classList.remove('screen-shake');
+            flash.classList.remove('red-flash');
+            void container.offsetWidth;
+            container.classList.add('screen-shake');
+            flash.classList.add('red-flash');
+        }
+
+        /* 화면 전환 */
+        function showScreen(name) {
+            // 진행 중인 루프 정리
+            stopRLGL();
+            stopTagGame();
+
+            ['menu', 'rlgl', 'dalgona', 'tag'].forEach(s => {
+                document.getElementById(`screen-${s}`).classList.add('hidden');
+                document.getElementById(`screen-${s}`).classList.remove('flex');
+            });
+            const target = document.getElementById(`screen-${name}`);
+            target.classList.remove('hidden');
+            target.classList.add('flex');
+
+            if (name === 'dalgona') {
+                setTimeout(() => initDalgona(currentDalgonaShape), 50);
+            }
+            if (name === 'tag') {
+                setTimeout(() => resizeTagCanvas(), 50);
+            }
+        }
+
+        /* =========================================================
+           1. 무궁화 꽃이 피었습니다 로직
+        ========================================================= */
+        let rlglState = {
+            running: false,
+            looking: false,
+            moving: false,
+            playerX: 50,
+            timeLeft: 30,
+            phaseTimer: null,
+            gameLoop: null,
+            bots: []
+        };
+
+        function stopRLGL() {
+            rlglState.running = false;
+            clearTimeout(rlglState.phaseTimer);
+            cancelAnimationFrame(rlglState.gameLoop);
+        }
+
+        function setRLGLMove(val) {
+            rlglState.moving = val;
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && !document.getElementById('screen-rlgl').classList.contains('hidden')) {
+                e.preventDefault();
+                rlglState.moving = true;
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') rlglState.moving = false;
+        });
+
+        function startRLGL() {
+            stopRLGL();
+            rlglState = {
+                running: true,
+                looking: false,
+                moving: false,
+                playerX: 50,
+                timeLeft: 30,
+                phaseTimer: null,
+                gameLoop: null,
+                bots: [
+                    { id: 1, x: 50, y: 235, alive: true, num: '067', speed: 0.7 },
+                    { id: 2, x: 50, y: 255, alive: true, num: '218', speed: 0.85 },
+                    { id: 3, x: 50, y: 310, alive: true, num: '101', speed: 0.65 }
+                ]
+            };
+
+            document.getElementById('rlgl-overlay').classList.add('hidden');
+            document.getElementById('btn-rlgl-start').classList.add('hidden');
+            document.getElementById('btn-rlgl-run').classList.remove('hidden');
+            document.getElementById('rlgl-eye-l').setAttribute('opacity', '0');
+            document.getElementById('rlgl-eye-r').setAttribute('opacity', '0');
+
+            nextRLGLPhase();
+            let lastTime = performance.now();
+
+            function loop(now) {
+                if (!rlglState.running) return;
+                const dt = (now - lastTime) / 1000;
+                lastTime = now;
+
+                rlglState.timeLeft = Math.max(0, rlglState.timeLeft - dt);
+                document.getElementById('rlgl-timer').textContent = `${rlglState.timeLeft.toFixed(1)}s`;
+
+                if (rlglState.timeLeft <= 0) {
+                    endRLGL(false, '시간 초과!', '시간 안에 결승선에 도착하지 못해 레이저에 맞았습니다.');
+                    return;
+                }
+
+                // 플레이어 이동 & 판정
+                if (rlglState.moving) {
+                    if (rlglState.looking) {
+                        fireRLGLLaser(rlglState.playerX, 270);
+                        endRLGL(false, '움직임 감지!', '거대 여자가 볼 때 움직여서 눈 레이저에 아웃되었습니다!');
+                        return;
+                    }
+                    rlglState.playerX += 110 * dt;
+                }
+
+                // AI 참가자 이동
+                rlglState.bots.forEach(bot => {
+                    if (!bot.alive) return;
+                    if (!rlglState.looking && Math.random() < 0.7) {
+                        bot.x += 95 * bot.speed * dt;
+                    } else if (rlglState.looking && Math.random() < 0.008) {
+                        // 가끔 실수로 움직여 레이저 맞음
+                        bot.alive = false;
+                        fireRLGLLaser(bot.x, bot.y);
+                    }
+                });
+
+                renderRLGL();
+
+                if (rlglState.playerX >= 650) {
+                    endRLGL(true, '통과!', '무사히 결승선을 통과했습니다!');
+                    return;
+                }
+
+                rlglState.gameLoop = requestAnimationFrame(loop);
+            }
+            rlglState.gameLoop = requestAnimationFrame(loop);
+        }
+
+        function nextRLGLPhase() {
+            if (!rlglState.running) return;
+            const statusEl = document.getElementById('rlgl-status');
+            const dollFace = document.getElementById('rlgl-doll-face');
+
+            if (!rlglState.looking) {
+                // 초록불 (움직일 수 있음)
+                statusEl.textContent = '무궁화 꽃이 피었습니다~ (달려!)';
+                statusEl.className = 'font-title text-lg sm:text-xl text-emerald-400';
+                dollFace.style.opacity = '0';
+                document.getElementById('rlgl-eye-l').setAttribute('opacity', '0');
+                document.getElementById('rlgl-eye-r').setAttribute('opacity', '0');
+
+                const dur = 1800 + Math.random() * 1800;
+                rlglState.phaseTimer = setTimeout(() => {
+                    rlglState.looking = true;
+                    nextRLGLPhase();
+                }, dur);
+            } else {
+                // 빨간불 (멈춰!)
+                statusEl.textContent = '🛑 멈춰! (감시 중...)';
+                statusEl.className = 'font-title text-lg sm:text-xl text-red-500 animate-pulse';
+                dollFace.style.opacity = '1';
+                document.getElementById('rlgl-eye-l').setAttribute('opacity', '1');
+                document.getElementById('rlgl-eye-r').setAttribute('opacity', '1');
+
+                const dur = 1500 + Math.random() * 1400;
+                rlglState.phaseTimer = setTimeout(() => {
+                    rlglState.looking = false;
+                    nextRLGLPhase();
+                }, dur);
+            }
+        }
+
+        function fireRLGLLaser(targetX, targetY) {
+            const l = document.getElementById('rlgl-laser-l');
+            const r = document.getElementById('rlgl-laser-r');
+            l.setAttribute('x2', targetX + 13);
+            l.setAttribute('y2', targetY + 10);
+            r.setAttribute('x2', targetX + 13);
+            r.setAttribute('y2', targetY + 10);
+            l.classList.remove('laser-active');
+            r.classList.remove('laser-active');
+            void l.offsetWidth;
+            l.classList.add('laser-active');
+            r.classList.add('laser-active');
+            triggerEliminationFX();
+        }
+
+        function renderRLGL() {
+            document.getElementById('rlgl-player').setAttribute('transform', `translate(${rlglState.playerX}, 270)`);
+            const pct = Math.min(100, Math.round(((rlglState.playerX - 50) / 600) * 100));
+            document.getElementById('rlgl-dist').textContent = `${pct}%`;
+
+            const botsG = document.getElementById('rlgl-bots');
+            botsG.innerHTML = rlglState.bots.map(b => `
+                <g transform="translate(${b.x}, ${b.y})" opacity="${b.alive ? 1 : 0.35}">
+                    <rect x="0" y="0" width="22" height="34" rx="5" fill="${b.alive ? '#14b8a6' : '#ef4444'}" />
+                    <circle cx="11" cy="-10" r="10" fill="#fcd5b5" />
+                    <text x="11" y="21" font-size="9" fill="white" font-weight="bold" text-anchor="middle">${b.num}</text>
+                </g>
+            `).join('');
+        }
+
+        function endRLGL(win, title, desc) {
+            stopRLGL();
+            document.getElementById('rlgl-overlay').classList.remove('hidden');
+            document.getElementById('btn-rlgl-run').classList.add('hidden');
+            document.getElementById('btn-rlgl-start').classList.remove('hidden');
+            document.getElementById('rlgl-overlay-emoji').textContent = win ? '🏆' : '💥';
+            const t = document.getElementById('rlgl-overlay-title');
+            t.textContent = title;
+            t.className = `font-title text-3xl mb-2 ${win ? 'text-emerald-400' : 'text-red-500'}`;
+            document.getElementById('rlgl-overlay-desc').textContent = desc;
+        }
+
+        /* =========================================================
+           2. 달고나 뽑기 로직
+        ========================================================= */
+        let currentDalgonaShape = 'star';
+        let dgCanvas, dgCtx, dgDrawing = false, dgCracks = 0, dgPoints = [], dgHit = new Set(), dgAlive = true;
+
+        function initDalgona(shape) {
+            currentDalgonaShape = shape;
+            dgAlive = true;
+            dgCracks = 0;
+            dgHit = new Set();
+            document.getElementById('dalgona-overlay').classList.add('hidden');
+            document.getElementById('dalgona-crack').textContent = `0 / 3`;
+            document.getElementById('dalgona-prog').textContent = `0%`;
+            document.getElementById('dalgona-doll').style.opacity = '0.25';
+            document.getElementById('dg-eye-l').setAttribute('opacity', '0');
+            document.getElementById('dg-eye-r').setAttribute('opacity', '0');
+
+            dgCanvas = document.getElementById('dalgona-canvas');
+            const rect = dgCanvas.parentElement.getBoundingClientRect();
+            dgCanvas.width = rect.width || 360;
+            dgCanvas.height = rect.height || 360;
+            dgCtx = dgCanvas.getContext('2d');
+
+            buildDalgonaPoints(shape, dgCanvas.width / 2, dgCanvas.height / 2, dgCanvas.width * 0.25);
+            drawDalgonaBase();
+
+            dgCanvas.onmousedown = () => { if (dgAlive) dgDrawing = true; };
+            window.onmouseup = () => { dgDrawing = false; };
+            dgCanvas.onmousemove = (e) => handleDalgonaMove(e.clientX, e.clientY);
+
+            dgCanvas.ontouchstart = (e) => { if (dgAlive) { dgDrawing = true; e.preventDefault(); } };
+            dgCanvas.ontouchend = () => { dgDrawing = false; };
+            dgCanvas.ontouchmove = (e) => {
+                if (!dgAlive) return;
+                e.preventDefault();
+                handleDalgonaMove(e.touches[0].clientX, e.touches[0].clientY);
+            };
+        }
+
+        function buildDalgonaPoints(shape, cx, cy, r) {
+            dgPoints = [];
+            const steps = 60;
+            if (shape === 'circle') {
+                for (let i = 0; i < steps; i++) {
+                    const a = (i / steps) * Math.PI * 2;
+                    dgPoints.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
+                }
+            } else if (shape === 'triangle') {
+                const verts = [
+                    { x: cx, y: cy - r * 1.1 },
+                    { x: cx + r * 1.05, y: cy + r * 0.85 },
+                    { x: cx - r * 1.05, y: cy + r * 0.85 }
+                ];
+                for (let v = 0; v < 3; v++) {
+                    const a = verts[v], b = verts[(v + 1) % 3];
+                    for (let i = 0; i < 20; i++) {
+                        dgPoints.push({ x: a.x + (b.x - a.x) * (i / 20), y: a.y + (b.y - a.y) * (i / 20) });
+                    }
+                }
+            } else {
+                const verts = [];
+                for (let i = 0; i < 10; i++) {
+                    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+                    const rad = i % 2 === 0 ? r * 1.15 : r * 0.48;
+                    verts.push({ x: cx + Math.cos(a) * rad, y: cy + Math.sin(a) * rad });
+                }
+                for (let v = 0; v < 10; v++) {
+                    const a = verts[v], b = verts[(v + 1) % 10];
+                    for (let i = 0; i < 6; i++) {
+                        dgPoints.push({ x: a.x + (b.x - a.x) * (i / 6), y: a.y + (b.y - a.y) * (i / 6) });
+                    }
+                }
+            }
+        }
+
+        function drawDalgonaBase() {
+            const w = dgCanvas.width, h = dgCanvas.height;
+            dgCtx.clearRect(0, 0, w, h);
+
+            // 달고나 원반
+            const grad = dgCtx.createRadialGradient(w/2, h/2, 10, w/2, h/2, w*0.42);
+            grad.addColorStop(0, '#f59e0b');
+            grad.addColorStop(1, '#b45309');
+            dgCtx.fillStyle = grad;
+            dgCtx.beginPath();
+            dgCtx.arc(w/2, h/2, w*0.4, 0, Math.PI*2);
+            dgCtx.fill();
+            dgCtx.strokeStyle = '#78350f';
+            dgCtx.lineWidth = 6;
+            dgCtx.stroke();
+
+            // 가이드 라인
+            dgCtx.strokeStyle = '#451a03';
+            dgCtx.lineWidth = 5;
+            dgCtx.beginPath();
+            dgPoints.forEach((p, i) => i === 0 ? dgCtx.moveTo(p.x, p.y) : dgCtx.lineTo(p.x, p.y));
+            dgCtx.closePath();
+            dgCtx.stroke();
+        }
+
+        function handleDalgonaMove(clientX, clientY) {
+            if (!dgDrawing || !dgAlive) return;
+            const rect = dgCanvas.getBoundingClientRect();
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+
+            // 가장 가까운 선 거리 계산
+            let minDist = Infinity, bestIdx = -1;
+            dgPoints.forEach((p, idx) => {
+                const d = Math.hypot(p.x - x, p.y - y);
+                if (d < minDist) { minDist = d; bestIdx = idx; }
+            });
+
+            if (minDist <= 22) {
+                // 정상 긁기
+                dgHit.add(bestIdx);
+                dgCtx.fillStyle = '#fef3c7';
+                dgCtx.beginPath();
+                dgCtx.arc(x, y, 4.5, 0, Math.PI * 2);
+                dgCtx.fill();
+
+                const prog = Math.round((dgHit.size / dgPoints.length) * 100);
+                document.getElementById('dalgona-prog').textContent = `${prog}%`;
+
+                if (prog >= 85) {
+                    dgAlive = false;
+                    document.getElementById('dalgona-overlay').classList.remove('hidden');
+                    document.getElementById('dg-overlay-emoji').textContent = '🎉';
+                    document.getElementById('dg-overlay-title').textContent = '성공!';
+                    document.getElementById('dg-overlay-title').className = 'font-title text-3xl text-emerald-400 mb-2';
+                    document.getElementById('dg-overlay-desc').textContent = '완벽하게 달고나를 뽑았습니다!';
+                }
+            } else if (minDist > 34) {
+                // 선 벗어남 -> 균열!
+                dgDrawing = false;
+                dgCracks += 1;
+                document.getElementById('dalgona-crack').textContent = `${dgCracks} / 3`;
+
+                // 균열 선 그리기
+                dgCtx.strokeStyle = '#1c1917';
+                dgCtx.lineWidth = 3;
+                dgCtx.beginPath();
+                dgCtx.moveTo(x - 15, y - 15);
+                dgCtx.lineTo(x + 15, y + 12);
+                dgCtx.moveTo(x + 10, y - 12);
+                dgCtx.lineTo(x - 12, y + 16);
+                dgCtx.stroke();
+
+                if (dgCracks >= 3) {
+                    dgAlive = false;
+                    // 거대 여자 눈에서 레이저 발사!
+                    document.getElementById('dalgona-doll').style.opacity = '1';
+                    document.getElementById('dg-eye-l').setAttribute('opacity', '1');
+                    document.getElementById('dg-eye-r').setAttribute('opacity', '1');
+                    const l = document.getElementById('dg-laser-l');
+                    const r = document.getElementById('dg-laser-r');
+                    l.classList.remove('laser-active');
+                    r.classList.remove('laser-active');
+                    void l.offsetWidth;
+                    l.classList.add('laser-active');
+                    r.classList.add('laser-active');
+                    triggerEliminationFX();
+
+                    setTimeout(() => {
+                        document.getElementById('dalgona-overlay').classList.remove('hidden');
+                        document.getElementById('dg-overlay-emoji').textContent = '💥';
+                        document.getElementById('dg-overlay-title').textContent = '달고나가 깨졌습니다!';
+                        document.getElementById('dg-overlay-title').className = 'font-title text-3xl text-red-500 mb-2';
+                        document.getElementById('dg-overlay-desc').textContent = '거대한 여자의 눈에서 레이저가 나와 아웃되었습니다!';
+                    }, 350);
+                }
+            }
+        }
+
+        /* =========================================================
+           3. 오징어 술래잡기 로직
+        ========================================================= */
+        let tagState = {
+            running: false,
+            loopId: null,
+            timeLeft: 30,
+            player: { x: 180, y: 180, r: 14, speed: 220 },
+            enemies: [],
+            keys: {},
+            target: null
+        };
+
+        function resizeTagCanvas() {
+            const c = document.getElementById('tag-canvas');
+            if (!c) return;
+            const rect = c.parentElement.getBoundingClientRect();
+            c.width = rect.width || 600;
+            c.height = rect.height || 360;
+        }
+
+        function stopTagGame() {
+            tagState.running = false;
+            cancelAnimationFrame(tagState.loopId);
+        }
+
+        window.addEventListener('keydown', e => { tagState.keys[e.code] = true; });
+        window.addEventListener('keyup', e => { tagState.keys[e.code] = false; });
+
+        function startTagGame() {
+            stopTagGame();
+            resizeTagCanvas();
+            const c = document.getElementById('tag-canvas');
+            document.getElementById('tag-overlay').classList.add('hidden');
+
+            tagState.running = true;
+            tagState.timeLeft = 30;
+            tagState.target = null;
+            tagState.player = { x: c.width / 2, y: c.height / 2, r: 14, speed: 230 };
+            tagState.enemies = [
+                { x: 40, y: 40, r: 18, speed: 120, label: '인형' },
+                { x: c.width - 40, y: 40, r: 15, speed: 135, label: '○' },
+                { x: 40, y: c.height - 40, r: 15, speed: 145, label: '△' }
+            ];
+
+            c.onmousedown = (e) => {
+                const r = c.getBoundingClientRect();
+                tagState.target = { x: e.clientX - r.left, y: e.clientY - r.top };
+            };
+            c.onmousemove = (e) => {
+                if (e.buttons === 1) {
+                    const r = c.getBoundingClientRect();
+                    tagState.target = { x: e.clientX - r.left, y: e.clientY - r.top };
+                }
+            };
+            c.ontouchstart = (e) => {
+                e.preventDefault();
+                const r = c.getBoundingClientRect();
+                tagState.target = { x: e.touches[0].clientX - r.left, y: e.touches[0].clientY - r.top };
+            };
+            c.ontouchmove = (e) => {
+                e.preventDefault();
+                const r = c.getBoundingClientRect();
+                tagState.target = { x: e.touches[0].clientX - r.left, y: e.touches[0].clientY - r.top };
+            };
+
+            const ctx = c.getContext('2d');
+            let lastTime = performance.now();
+
+            function loop(now) {
+                if (!tagState.running) return;
+                const dt = (now - lastTime) / 1000;
+                lastTime = now;
+
+                tagState.timeLeft = Math.max(0, tagState.timeLeft - dt);
+                document.getElementById('tag-timer').textContent = `${tagState.timeLeft.toFixed(1)}s`;
+
+                if (tagState.timeLeft <= 0) {
+                    stopTagGame();
+                    document.getElementById('tag-overlay').classList.remove('hidden');
+                    document.getElementById('tag-overlay-emoji').textContent = '🏆';
+                    document.getElementById('tag-overlay-title').textContent = '생존 성공!';
+                    document.getElementById('tag-overlay-title').className = 'font-title text-3xl text-emerald-400 mb-2';
+                    document.getElementById('tag-overlay-desc').textContent = '30초 동안 모든 술래를 피해 살아남았습니다!';
+                    return;
+                }
+
+                // 플레이어 이동
+                let dx = 0, dy = 0;
+                if (tagState.keys['ArrowUp'] || tagState.keys['KeyW']) dy -= 1;
+                if (tagState.keys['ArrowDown'] || tagState.keys['KeyS']) dy += 1;
+                if (tagState.keys['ArrowLeft'] || tagState.keys['KeyA']) dx -= 1;
+                if (tagState.keys['ArrowRight'] || tagState.keys['KeyD']) dx += 1;
+
+                if (dx !== 0 || dy !== 0) {
+                    tagState.target = null;
+                    const len = Math.hypot(dx, dy);
+                    tagState.player.x += (dx / len) * tagState.player.speed * dt;
+                    tagState.player.y += (dy / len) * tagState.player.speed * dt;
+                } else if (tagState.target) {
+                    const tx = tagState.target.x - tagState.player.x;
+                    const ty = tagState.target.y - tagState.player.y;
+                    const dist = Math.hypot(tx, ty);
+                    if (dist > 6) {
+                        tagState.player.x += (tx / dist) * tagState.player.speed * dt;
+                        tagState.player.y += (ty / dist) * tagState.player.speed * dt;
+                    }
+                }
+
+                // 벽 제한
+                tagState.player.x = Math.max(tagState.player.r, Math.min(c.width - tagState.player.r, tagState.player.x));
+                tagState.player.y = Math.max(tagState.player.r, Math.min(c.height - tagState.player.r, tagState.player.y));
+
+                // 술래 추적
+                for (let e of tagState.enemies) {
+                    const ex = tagState.player.x - e.x;
+                    const ey = tagState.player.y - e.y;
+                    const d = Math.hypot(ex, ey);
+                    e.x += (ex / d) * e.speed * dt;
+                    e.y += (ey / d) * e.speed * dt;
+
+                    if (d < e.r + tagState.player.r - 2) {
+                        stopTagGame();
+                        triggerEliminationFX();
+                        document.getElementById('tag-overlay').classList.remove('hidden');
+                        document.getElementById('tag-overlay-emoji').textContent = '💥';
+                        document.getElementById('tag-overlay-title').textContent = '아웃!';
+                        document.getElementById('tag-overlay-title').className = 'font-title text-3xl text-red-500 mb-2';
+                        document.getElementById('tag-overlay-desc').textContent = `${e.label} 술래에게 잡혔습니다!`;
+                        return;
+                    }
+                }
+
+                // 그리기
+                ctx.clearRect(0, 0, c.width, c.height);
+                // 격자 배경
+                ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+                ctx.lineWidth = 1;
+                for (let x = 0; x < c.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, c.height); ctx.stroke(); }
+                for (let y = 0; y < c.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(c.width, y); ctx.stroke(); }
+
+                // 플레이어
+                ctx.fillStyle = '#0d9488';
+                ctx.beginPath();
+                ctx.arc(tagState.player.x, tagState.player.y, tagState.player.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 10px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('456', tagState.player.x, tagState.player.y + 4);
+
+                // 술래들
+                tagState.enemies.forEach(e => {
+                    ctx.fillStyle = e.label === '인형' ? '#ea580c' : '#ec4899';
+                    ctx.beginPath();
+                    ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 11px sans-serif';
+                    ctx.fillText(e.label, e.x, e.y + 4);
+                });
+
+                tagState.loopId = requestAnimationFrame(loop);
+            }
+            tagState.loopId = requestAnimationFrame(loop);
+        }
+    </script>
+</body>
+</html>

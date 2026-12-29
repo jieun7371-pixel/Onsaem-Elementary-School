@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>신나는 동물 윷놀이 - AI & 친구 팀 대결</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 초등학생 눈높이에 맞는 귀엽고 둥글둥글한 한글 폰트 -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-cream: #fff9e6;
+            --card-white: #ffffff;
+            --bunny-color: #3b82f6;
+            --bunny-light: #dbeafe;
+            --bear-color: #f43f5e;
+            --bear-light: #ffe4e6;
+            --wood-frame: #f59e0b;
+            --wood-dark: #d97706;
+        }
+
+        body {
+            font-family: 'Jua', 'Nunito', sans-serif;
+            background-color: var(--bg-cream);
+            background-image: 
+                radial-gradient(#fde68a 2px, transparent 2px),
+                radial-gradient(#fed7aa 1.5px, transparent 1.5px);
+            background-size: 32px 32px;
+            background-position: 0 0, 16px 16px;
+            color: #451a03;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
+        }
+
+        /* 귀엽고 말랑한 카드 스타일 */
+        .cute-card {
+            background-color: var(--card-white);
+            border: 3px solid #fde68a;
+            box-shadow: 0 5px 0 #fcd34d, 0 8px 14px rgba(180, 83, 9, 0.1);
+            border-radius: 20px;
+        }
+
+        .board-frame {
+            background: linear-gradient(145deg, #fbbf24, #f59e0b);
+            border: 4px solid #d97706;
+            box-shadow: 0 8px 0 #b45309, 0 12px 22px rgba(180, 83, 9, 0.22);
+            border-radius: 26px;
+            padding: 10px;
+        }
+
+        .board-inner {
+            background-color: #fefce8;
+            background-image: radial-gradient(#fef08a 1.5px, transparent 1.5px);
+            background-size: 20px 20px;
+            border: 3px solid #f59e0b;
+            border-radius: 18px;
+            position: relative;
+        }
+
+        /* 윷가락 3D 애니메이션 영역 */
+        .yut-stage {
+            perspective: 900px;
+            background: radial-gradient(circle at center, #a7f3d0 0%, #34d399 100%);
+            border: 3px solid #10b981;
+            box-shadow: inset 0 5px 12px rgba(6, 95, 70, 0.22);
+            border-radius: 16px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .yut-stick-wrapper {
+            width: 28px;
+            height: 82px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @media (min-width: 640px) {
+            .yut-stick-wrapper {
+                width: 34px;
+                height: 98px;
+            }
+        }
+
+        .yut-stick {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+        }
+
+        @keyframes throwStick0 {
+            0% { transform: translateY(80px) scale(0.8) rotateX(0deg) rotateZ(0deg); }
+            30% { transform: translateY(-70px) scale(1.15) rotateX(540deg) rotateZ(-25deg); }
+            65% { transform: translateY(12px) scale(0.96) rotateX(900deg) rotateZ(15deg); }
+            82% { transform: translateY(-10px) scale(1.02) rotateX(1080deg) rotateZ(-6deg); }
+            100% { transform: translateY(0px) scale(1) rotateX(var(--final-rx)) rotateZ(var(--final-rz)); }
+        }
+        @keyframes throwStick1 {
+            0% { transform: translateY(80px) scale(0.8) rotateX(0deg) rotateZ(0deg); }
+            35% { transform: translateY(-85px) scale(1.18) rotateX(720deg) rotateZ(20deg); }
+            70% { transform: translateY(10px) scale(0.95) rotateX(1080deg) rotateZ(-12deg); }
+            85% { transform: translateY(-8px) scale(1.02) rotateX(1260deg) rotateZ(5deg); }
+            100% { transform: translateY(0px) scale(1) rotateX(var(--final-rx)) rotateZ(var(--final-rz)); }
+        }
+        @keyframes throwStick2 {
+            0% { transform: translateY(80px) scale(0.8) rotateX(0deg) rotateZ(0deg); }
+            28% { transform: translateY(-65px) scale(1.14) rotateX(630deg) rotateZ(-18deg); }
+            62% { transform: translateY(14px) scale(0.95) rotateX(990deg) rotateZ(14deg); }
+            80% { transform: translateY(-9px) scale(1.01) rotateX(1170deg) rotateZ(-4deg); }
+            100% { transform: translateY(0px) scale(1) rotateX(var(--final-rx)) rotateZ(var(--final-rz)); }
+        }
+        @keyframes throwStick3 {
+            0% { transform: translateY(80px) scale(0.8) rotateX(0deg) rotateZ(0deg); }
+            32% { transform: translateY(-80px) scale(1.16) rotateX(810deg) rotateZ(28deg); }
+            68% { transform: translateY(11px) scale(0.96) rotateX(1170deg) rotateZ(-16deg); }
+            84% { transform: translateY(-7px) scale(1.02) rotateX(1350deg) rotateZ(7deg); }
+            100% { transform: translateY(0px) scale(1) rotateX(var(--final-rx)) rotateZ(var(--final-rz)); }
+        }
+
+        .throwing-0 { animation: throwStick0 0.85s cubic-bezier(0.25, 1, 0.5, 1) forwards; }
+        .throwing-1 { animation: throwStick1 0.9s cubic-bezier(0.25, 1, 0.5, 1) forwards; }
+        .throwing-2 { animation: throwStick2 0.82s cubic-bezier(0.25, 1, 0.5, 1) forwards; }
+        .throwing-3 { animation: throwStick3 0.88s cubic-bezier(0.25, 1, 0.5, 1) forwards; }
+
+        .yut-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            align-items: center;
+            padding: 8px 0;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        /* 앞면: 밝고 귀여운 크림 나무색 + 별/X 문양 */
+        .yut-front {
+            background: linear-gradient(90deg, #fef08a 0%, #fef9c3 50%, #fde047 100%);
+            border: 2.5px solid #eab308;
+            transform: rotateY(0deg);
+        }
+
+        .yut-mark {
+            color: #ca8a04;
+            font-weight: 900;
+            font-size: 13px;
+            line-height: 1;
+        }
+
+        /* 뒷면: 귀여운 초코 나무색 */
+        .yut-back {
+            background: linear-gradient(90deg, #78350f 0%, #92400e 40%, #b45309 50%, #92400e 70%, #78350f 100%);
+            border: 2.5px solid #451a03;
+            transform: rotateY(180deg);
+        }
+
+        .yut-back::after {
+            content: '';
+            position: absolute;
+            top: 10%;
+            bottom: 10%;
+            left: 35%;
+            width: 18%;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 999px;
+        }
+
+        @keyframes bannerPop {
+            0% { transform: scale(0.3) rotate(-8deg); opacity: 0; }
+            60% { transform: scale(1.15) rotate(2deg); opacity: 1; }
+            80% { transform: scale(0.95) rotate(-1deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .animate-banner {
+            animation: bannerPop 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* 통통 튀는 입체 버튼 */
+        .btn-bounce {
+            background: linear-gradient(180deg, #fb7185 0%, #f43f5e 100%);
+            border: 3px solid #be123c;
+            box-shadow: 0 6px 0 #be123c, 0 8px 15px rgba(244, 63, 94, 0.3);
+            color: #ffffff;
+            transition: all 0.1s ease;
+        }
+        .btn-bounce:hover:not(:disabled) {
+            background: linear-gradient(180deg, #fda4af 0%, #fb7185 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #be123c, 0 10px 18px rgba(244, 63, 94, 0.35);
+        }
+        .btn-bounce:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #be123c;
+        }
+        .btn-bounce:disabled {
+            background: #d1d5db;
+            border-color: #9ca3af;
+            box-shadow: 0 4px 0 #9ca3af;
+            cursor: not-allowed;
+        }
+
+        @keyframes pulseRing {
+            0% { transform: scale(0.92); opacity: 0.95; }
+            50% { transform: scale(1.22); opacity: 0.45; }
+            100% { transform: scale(0.92); opacity: 0.95; }
+        }
+        .piece-ready-pulse {
+            transform-box: fill-box;
+        /* 폭죽 파티클 애니메이션 (크고 시원하게 퍼지도록 강화) */
+        @keyframes fireworkBurst {
+            0% {
+                transform: translate(-50%, -50%) scale(1.2);
+                opacity: 1;
+            }
+            75% {
+                opacity: 1;
+            }
+            100% {
+                transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.35) rotate(var(--rot));
+                opacity: 0;
+            }
+        }
+        .firework-particle {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            animation: fireworkBurst 1.35s cubic-bezier(0.12, 0.85, 0.25, 1) forwards;
+            user-select: none;
+            filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.9));
+        }
+
+        /* 정중앙 초대형 이벤트 오버레이 (잡기/완주/승리) */
+        @keyframes celebrationPop {
+            0% { transform: scale(0.2) rotate(-8deg); opacity: 0; }
+            45% { transform: scale(1.18) rotate(3deg); opacity: 1; }
+            70% { transform: scale(0.96) rotate(-1deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        @keyframes glowPulse {
+            0%, 100% { transform: scale(1); opacity: 0.7; }
+            50% { transform: scale(1.25); opacity: 1; }
+        }
+        .celebration-pop {
+            animation: celebrationPop 0.55s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        .celebration-glow {
+            animation: glowPulse 1.1s ease-in-out infinite;
+        }
+
+        /* 스크롤바 커스텀 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #fef3c7;
+            border-radius: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #fbbf24;
+            border-radius: 6px;
+        }
+    </style>
+</head>
+<body class="h-screen overflow-hidden flex flex-col justify-between p-1.5 sm:p-2.5">
+
+    <!-- 상단 헤더 & 모드 선택 (한 화면 맞춤 콤팩트형) -->
+    <header class="max-w-7xl w-full mx-auto mb-1.5 flex items-center justify-between gap-2 cute-card px-3 py-1.5 shrink-0">
+        <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-xl bg-amber-100 border-2 border-amber-300 flex items-center justify-center text-lg shadow-sm shrink-0">
+                🐑
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-xl text-amber-900 leading-tight font-normal">양의 해 신나는 윷놀이!</h1>
+                <p id="header-subtitle" class="text-xs text-amber-800 hidden sm:block">🔵 파란 양 vs 🔴 빨간 양 (AI) • 말 3마리 먼저 들어오면 승리!</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+            <!-- 게임 모드 스위치 (AI 대결 / 친구·팀 대결) -->
+            <div class="flex bg-amber-100 p-0.5 rounded-xl border-2 border-amber-300">
+                <button id="mode-ai-btn" onclick="setGameMode('AI')" class="px-2.5 py-1 rounded-lg text-xs sm:text-sm transition bg-white text-amber-900 shadow font-normal">
+                    🤖 AI
+                </button>
+                <button id="mode-pvp-btn" onclick="setGameMode('PVP')" class="px-2.5 py-1 rounded-lg text-xs sm:text-sm transition text-amber-800 hover:text-amber-950 font-normal">
+                    👫 팀전
+                </button>
+            </div>
+
+            <!-- 현재 턴 배지 -->
+            <div id="turn-badge" class="px-3 py-1 rounded-full text-xs sm:text-sm flex items-center gap-1.5 border-2 transition-all bg-blue-50 border-blue-400 text-blue-900 shadow-sm">
+                <span id="turn-dot" class="w-2.5 h-2.5 rounded-full bg-blue-500 animate-ping"></span>
+                <span id="turn-text">🔵 파란 양 차례</span>
+            </div>
+
+            <button onclick="openRulesModal()" class="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 text-amber-900 text-xs sm:text-sm border-2 border-amber-400 transition">
+                ❓ 규칙
+            </button>
+            <button id="sound-toggle-btn" onclick="toggleSound()" class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs sm:text-sm border-2 border-sky-400 transition">
+                🔊 소리
+            </button>
+            <button onclick="resetGame()" class="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm border-2 border-emerald-700 transition shadow-sm">
+                🔄 새게임
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 게임 컨테이너 (가로 배치 고정, 세로 스크롤 없음) -->
+    <main class="max-w-7xl w-full mx-auto grid grid-cols-12 gap-2.5 items-center flex-grow min-h-0 overflow-hidden">
+        
+        <!-- 좌측: 윷판 보드 영역 (7컬럼) -->
+        <section class="col-span-7 flex flex-col items-center justify-center h-full min-h-0">
+            <!-- 윷 결과 배너 (말판 바깥쪽 위에 크게 배치) -->
+            <div class="w-full max-w-[calc(100vh-215px)] h-16 sm:h-[72px] mb-2 flex items-center justify-center shrink-0">
+                <div id="yut-result-overlay" class="hidden w-full h-full flex items-center justify-center">
+                    <div class="animate-banner bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-300 border-4 border-amber-500 shadow-[0_5px_16px_rgba(180,83,9,0.32)] rounded-2xl px-6 py-2 flex items-center justify-center gap-4">
+                        <span id="yut-result-text" class="text-3xl sm:text-4xl text-amber-950 font-normal tracking-wider leading-none">
+                            윷!
+                        </span>
+                        <span id="yut-result-sub" class="text-amber-950 text-sm sm:text-base bg-white/95 px-3.5 py-1 rounded-full shadow-sm whitespace-nowrap">
+                            4칸 이동 + 한 번 더!
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="board-frame w-full max-w-[calc(100vh-215px)] aspect-square flex items-center justify-center">
+                <div class="board-inner w-full h-full overflow-hidden">
+                    <svg id="yut-board-svg" viewBox="0 0 600 600" class="w-full h-full block touch-manipulation">
+                        <defs>
+                            <filter id="piece-shadow" x="-20%" y="-20%" width="140%" height="140%">
+                                <feDropShadow dx="0" dy="4" stdDeviation="2.5" flood-color="#78350f" flood-opacity="0.35"/>
+                            </filter>
+                        </defs>
+
+                        <!-- 귀여운 배경 장식 -->
+                        <rect x="65" y="65" width="470" height="470" rx="24" fill="none" stroke="#fde047" stroke-width="4" stroke-dasharray="12 8"/>
+                        <circle cx="300" cy="300" r="145" fill="none" stroke="#fef08a" stroke-width="4"/>
+
+                        <!-- 경로 선 그룹 -->
+                        <g id="board-lines" stroke="#f59e0b" stroke-width="8" stroke-linecap="round"></g>
+
+                        <!-- 칸(노드) 그룹 -->
+                        <g id="board-nodes"></g>
+
+                        <!-- 도착 예정 미리보기 힌트 그룹 -->
+                        <g id="board-highlights" style="pointer-events: none;"></g>
+
+                        <!-- 말(기물) 그룹 -->
+                        <g id="board-pieces"></g>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 보드 하단 안내 말풍선 -->
+            <div id="action-guide" class="mt-1.5 w-full max-w-[calc(100vh-215px)] cute-card px-3 py-1.5 text-center text-xs sm:text-sm text-amber-950 border-l-8 border-l-blue-400 shrink-0 truncate">
+                놀이 시작! <strong>[윷 던지기]</strong> 버튼을 꾹 눌러보세요!
+            </div>
+        </section>
+
+        <!-- 우측: 윷 던지기 마당 + 팀 말 패널 + 알림 기록 (5컬럼) -->
+        <section class="col-span-5 flex flex-col gap-2 h-full justify-center min-h-0 overflow-hidden">
+            
+            <!-- 1. 윷 던지기 스테이지 -->
+            <div class="cute-card p-2.5 shrink-0">
+                <div class="flex items-center justify-between mb-1">
+                    <h2 class="text-base text-amber-900 flex items-center gap-1 font-normal">
+                        <span>🎲</span> 윷 던지기 마당
+                    </h2>
+                    <span id="throws-left-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border-2 border-emerald-300">
+                        남은 기회: 1번
+                    </span>
+                </div>
+
+                <!-- 3D 윷가락 스테이지 -->
+                <div class="yut-stage h-24 sm:h-28 w-full flex items-center justify-center gap-2.5 sm:gap-4 px-2 my-1">
+                    <div class="yut-stick-wrapper" id="stick-wrap-0">
+                        <div class="yut-stick" id="stick-0">
+                            <div class="yut-face yut-front">
+                                <span class="yut-mark">★</span>
+                                <span class="yut-mark">✕</span>
+                                <span class="yut-mark">★</span>
+                            </div>
+                            <div class="yut-face yut-back"></div>
+                        </div>
+                    </div>
+                    <div class="yut-stick-wrapper" id="stick-wrap-1">
+                        <div class="yut-stick" id="stick-1">
+                            <div class="yut-face yut-front">
+                                <span class="yut-mark">★</span>
+                                <span class="yut-mark">✕</span>
+                                <span class="yut-mark">★</span>
+                            </div>
+                            <div class="yut-face yut-back"></div>
+                        </div>
+                    </div>
+                    <div class="yut-stick-wrapper" id="stick-wrap-2">
+                        <div class="yut-stick" id="stick-2">
+                            <div class="yut-face yut-front">
+                                <span class="yut-mark">★</span>
+                                <span class="yut-mark">✕</span>
+                                <span class="yut-mark">★</span>
+                            </div>
+                            <div class="yut-face yut-back"></div>
+                        </div>
+                    </div>
+                    <div class="yut-stick-wrapper" id="stick-wrap-3">
+                        <div class="yut-stick" id="stick-3">
+                            <div class="yut-face yut-front">
+                                <span class="yut-mark">★</span>
+                                <span class="yut-mark">✕</span>
+                                <span class="yut-mark">★</span>
+                            </div>
+                            <div class="yut-face yut-back"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 윷 던지기 버튼 -->
+                <button id="btn-throw" onclick="handleThrowClick()" class="btn-bounce w-full py-2 rounded-xl text-sm sm:text-base tracking-wide mt-1 flex items-center justify-center gap-1.5">
+                    <span>✨ 윷 던지기!</span>
+                </button>
+
+                <!-- 나온 윷 패 선택 영역 -->
+                <div class="mt-2 pt-1.5 border-t-2 border-dashed border-amber-200">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs text-amber-900">모은 윷 패 (클릭해 선택)</span>
+                        <span id="move-count-hint" class="text-xs text-amber-700">윷을 던져보세요</span>
+                    </div>
+                    <div id="available-moves-container" class="min-h-[38px] flex flex-wrap gap-1.5 items-center bg-amber-50 p-1.5 rounded-xl border-2 border-amber-200">
+                        <span class="text-xs text-amber-600 w-full text-center">아직 던진 윷이 없어요.</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 양 팀 말 제어 카드 (양의 해: 파란 양 vs 빨간 양) -->
+            <div class="grid grid-cols-2 gap-2 shrink-0">
+                <!-- 파란 양팀 (BLUE / 1P) -->
+                <div id="team1-card" class="cute-card p-2 border-blue-400 bg-blue-50/50">
+                    <div class="flex items-center justify-between mb-1">
+                        <span id="team1-label" class="text-xs sm:text-sm text-blue-800 flex items-center gap-0.5">
+                            🔵🐑 파란 양
+                        </span>
+                        <span id="team1-score" class="text-xs px-2 py-0.5 rounded-full bg-blue-500 text-white">
+                            0/3
+                        </span>
+                    </div>
+                    <div class="text-xs text-blue-700 mb-0.5">말 1·2·3 (클릭):</div>
+                    <div id="team1-tokens" class="flex items-center justify-around gap-0.5 min-h-[50px] bg-white p-1 rounded-xl border-2 border-blue-200">
+                        <!-- JS로 동적 생성 -->
+                    </div>
+                </div>
+
+                <!-- 빨간 양팀 (RED / 2P or AI) -->
+                <div id="team2-card" class="cute-card p-2 border-rose-300 bg-rose-50/30">
+                    <div class="flex items-center justify-between mb-1">
+                        <span id="team2-label" class="text-xs sm:text-sm text-rose-800 flex items-center gap-0.5">
+                            🔴🐑 AI 양
+                        </span>
+                        <span id="team2-score" class="text-xs px-2 py-0.5 rounded-full bg-rose-500 text-white">
+                            0/3
+                        </span>
+                    </div>
+                    <div id="team2-sublabel" class="text-xs text-rose-700 mb-0.5">AI가 움직임:</div>
+                    <div id="team2-tokens" class="flex items-center justify-around gap-0.5 min-h-[50px] bg-white p-1 rounded-xl border-2 border-rose-200">
+                        <!-- JS로 동적 생성 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. 알림 기록 (남는 세로 공간만 활용, 내부 스크롤) -->
+            <div class="cute-card p-2 flex flex-col flex-grow min-h-[70px] overflow-hidden">
+                <h3 class="text-xs sm:text-sm text-amber-900 mb-1 flex items-center justify-between shrink-0 font-normal">
+                    <span>📢 방금 일어난 일</span>
+                    <span class="text-xs text-amber-700">최신 소식</span>
+                </h3>
+                <div id="game-log" class="flex-grow overflow-y-auto space-y-1 pr-1 text-xs">
+                    <!-- 로그 추가 -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 놀이 규칙 모달 -->
+    <div id="rules-modal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="cute-card max-w-md w-full p-5 sm:p-6 max-h-[85vh] overflow-y-auto border-4 border-amber-400">
+            <div class="flex items-center justify-between border-b-2 border-dashed border-amber-200 pb-3 mb-4">
+                <h2 class="text-2xl text-amber-900">📖 윷놀이 쉽게 배우기!</h2>
+                <button onclick="closeRulesModal()" class="text-amber-500 hover:text-amber-800 text-3xl leading-none">&times;</button>
+            </div>
+            <ul class="space-y-3 text-sm sm:text-base text-amber-900 leading-relaxed">
+                <li><strong>🏆 이기는 방법:</strong> 우리 팀 말 <strong>3마리</strong>가 출발점을 한 바퀴 돌아 모두 들어오면 이겨요!</li>
+                <li><strong>🎲 몇 칸을 갈까요?</strong>
+                    <div class="grid grid-cols-5 gap-1.5 mt-1.5 text-center text-xs">
+                        <div class="bg-amber-100 p-1.5 rounded-xl border border-amber-300"><strong>도</strong><br>1칸</div>
+                        <div class="bg-amber-100 p-1.5 rounded-xl border border-amber-300"><strong>개</strong><br>2칸</div>
+                        <div class="bg-amber-100 p-1.5 rounded-xl border border-amber-300"><strong>걸</strong><br>3칸</div>
+                        <div class="bg-rose-100 p-1.5 rounded-xl border border-rose-300 text-rose-800"><strong>윷</strong><br>4칸+1번더!</div>
+                        <div class="bg-rose-100 p-1.5 rounded-xl border border-rose-300 text-rose-800"><strong>모</strong><br>5칸+1번더!</div>
+                    </div>
+                </li>
+                <li><strong>⭐ 지름길(빠른 길):</strong> 모서리(↗, ↖)나 한가운데(방)에 딱 멈추면, 다음에는 대각선 지름길로 슝~ 갈 수 있어요!</li>
+                <li><strong>🤝 업기와 잡기:</strong>
+                    <br>• 같은 팀 말이 만나면 <strong>등에 업고</strong> 함께 가요!
+                    <br>• 상대 팀 말을 잡으면 출발점으로 돌려보내고, 윷을 <strong>한 번 더</strong> 던져요!
+                </li>
+                <li><strong>👫 팀 대결 모드:</strong> 위쪽에서 <strong>[친구·팀 대결]</strong>을 누르면 반 친구나 가족과 <strong>파란 양팀·빨간 양팀</strong>으로 나누어 놀 수 있어요!</li>
+            </ul>
+            <button onclick="closeRulesModal()" class="btn-bounce w-full py-2.5 rounded-2xl text-lg mt-5">알겠어요! 시작하기</button>
+        </div>
+    </div>
+
+    <!-- 승리 모달 -->
+    <div id="gameover-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="cute-card max-w-sm w-full p-6 text-center border-4 border-yellow-400">
+            <div id="gameover-icon" class="text-7xl mb-3">🏆</div>
+            <h2 id="gameover-title" class="text-3xl text-blue-600 mb-2">파란 양 승리!</h2>
+            <p id="gameover-desc" class="text-sm sm:text-base text-amber-800 mb-6">우와! 말 3마리가 모두 결승점에 도착했어요!</p>
+            <button onclick="resetGame()" class="btn-bounce w-full py-3 rounded-2xl text-xl">
+                🎉 다시 한 판 놀기!
+            </button>
+        </div>
+    </div>
+
+    <!-- 화면 전체 초대형 불꽃놀이 & 정중앙 이벤트 오버레이 -->
+    <div id="firework-overlay" class="hidden fixed inset-0 z-[9990] pointer-events-none flex items-center justify-center bg-slate-950/40 backdrop-blur-[1px] transition-opacity duration-300">
+        <canvas id="firework-canvas" class="absolute inset-0 w-full h-full"></canvas>
+        <div id="firework-banner" class="relative z-10 flex flex-col items-center justify-center text-center px-6">
+            <div class="celebration-glow absolute -inset-12 rounded-full bg-gradient-to-r from-amber-400/40 via-rose-500/40 to-sky-400/40 blur-3xl"></div>
+            <div id="fw-emoji" class="relative text-7xl sm:text-8xl mb-2 drop-shadow-[0_6px_18px_rgba(255,255,255,0.65)]">💥</div>
+            <div id="fw-title" class="relative text-5xl sm:text-7xl font-normal tracking-wider text-yellow-300 drop-shadow-[0_6px_0_rgba(120,53,15,0.95)]">
+                잡았다!!
+            </div>
+            <div id="fw-sub" class="relative mt-3 px-6 py-2 rounded-full bg-white/95 text-amber-950 text-lg sm:text-2xl shadow-2xl border-4 border-amber-400">
+                보너스 윷 던지기 1번 더!
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 0. 귀여운 효과음 시스템 (Tone.js)
+         * ============================================================================
+         */
+        let soundEnabled = true;
+        let synth = null;
+        let membraneSynth = null;
+
+        function ensureAudioReady() {
+            if (!soundEnabled || typeof Tone === 'undefined') return false;
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.01, decay: 0.12, sustain: 0.05, release: 0.2 }
+                    }).toDestination();
+                    synth.volume.value = -8;
+                }
+                if (!membraneSynth) {
+                    membraneSynth = new Tone.MembraneSynth({
+                        pitchDecay: 0.03,
+                        octaves: 3,
+                        envelope: { attack: 0.005, decay: 0.12, sustain: 0, release: 0.08 }
+                    }).toDestination();
+                    membraneSynth.volume.value = -6;
+                }
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('sound-toggle-btn');
+            if (soundEnabled) {
+                btn.textContent = '🔊 소리';
+                btn.className = 'px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs sm:text-sm border-2 border-sky-400 transition';
+                playSFX('click');
+            } else {
+                btn.textContent = '🔇 꺼짐';
+                btn.className = 'px-2.5 py-1 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-600 text-xs sm:text-sm border-2 border-gray-400 transition';
+            }
+        }
+
+        function playSFX(type) {
+            if (!ensureAudioReady()) return;
+            const now = Tone.now();
+            try {
+                switch (type) {
+                    case 'click':
+                        synth.triggerAttackRelease('C6', '32n', now);
+                        break;
+                    case 'select':
+                        // 말을 선택할 때 귀엽고 경쾌한 "뿅!" 소리
+                        synth.triggerAttackRelease('E5', '32n', now);
+                        synth.triggerAttackRelease('A5', '16n', now + 0.04);
+                        break;
+                    case 'throw':
+                        // 윷가락이 떼굴떼굴 구르는 나무 소리
+                        for (let i = 0; i < 6; i++) {
+                            const freq = 220 + (i % 3) * 75 + Math.random() * 40;
+                            membraneSynth.triggerAttackRelease(freq, '32n', now + i * 0.09);
+                        }
+                        break;
+                    case 'result':
+                        // 도/개/걸 경쾌한 소리
+                        synth.triggerAttackRelease('E5', '16n', now);
+                        synth.triggerAttackRelease('G5', '8n', now + 0.09);
+                        break;
+                    case 'bonus':
+                        // 윷/모 신나는 팡파레!
+                        synth.triggerAttackRelease('C5', '16n', now);
+                        synth.triggerAttackRelease('E5', '16n', now + 0.08);
+                        synth.triggerAttackRelease('G5', '16n', now + 0.16);
+                        synth.triggerAttackRelease('C6', '4n', now + 0.24);
+                        break;
+                    case 'step':
+                        // 말 한 칸 톡! 이동하는 소리
+                        membraneSynth.triggerAttackRelease('C4', '32n', now);
+                        break;
+                    case 'stack':
+                        // 업혔을 때 반짝이는 소리
+                        synth.triggerAttackRelease('G5', '16n', now);
+                        synth.triggerAttackRelease('B5', '16n', now + 0.07);
+                        synth.triggerAttackRelease('D6', '8n', now + 0.14);
+                        break;
+                    case 'capture':
+                        // 상대 말을 잡았을 때 통쾌하고 신나는 "팡! + 띠용~ + 짠!" 소리
+                        membraneSynth.triggerAttackRelease('C3', '8n', now);
+                        membraneSynth.triggerAttackRelease('G2', '8n', now + 0.06);
+                        synth.triggerAttackRelease('E5', '16n', now);
+                        synth.triggerAttackRelease('A5', '16n', now + 0.07);
+                        synth.triggerAttackRelease('C6', '16n', now + 0.14);
+                        synth.triggerAttackRelease(['E6', 'G6'], '4n', now + 0.21);
+                        break;
+                    case 'goal':
+                        // 완주 축하 멜로디
+                        synth.triggerAttackRelease('C5', '16n', now);
+                        synth.triggerAttackRelease('D5', '16n', now + 0.07);
+                        synth.triggerAttackRelease('E5', '16n', now + 0.14);
+                        synth.triggerAttackRelease('G5', '16n', now + 0.21);
+                        synth.triggerAttackRelease('C6', '4n', now + 0.28);
+                        break;
+                    case 'win':
+                        // 최종 승리 팡파레
+                        const notes = ['C5', 'E5', 'G5', 'C6', 'G5', 'C6'];
+                        const times = [0, 0.1, 0.2, 0.3, 0.45, 0.56];
+                        notes.forEach((n, i) => synth.triggerAttackRelease(n, i === notes.length - 1 ? '2n' : '16n', now + times[i]));
+                        break;
+                }
+            } catch (e) {
+                // 오디오 오류는 게임 진행에 영향을 주지 않음
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 1. 윷판(29개 노드) 좌표 및 경로 정의
+         * ============================================================================
+         */
+        const BOARD_MIN = 65;
+        const BOARD_MAX = 535;
+        const BOARD_SIZE = BOARD_MAX - BOARD_MIN;
+        const STEP = BOARD_SIZE / 5;
+        const CENTER = (BOARD_MIN + BOARD_MAX) / 2;
+
+        const NODES = {};
+
+        function initBoardCoordinates() {
+            NODES[0] = { id: 0, x: BOARD_MAX, y: BOARD_MAX, type: 'corner', label: '출발/도착' };
+            for (let i = 1; i <= 4; i++) {
+                NODES[i] = { id: i, x: BOARD_MAX, y: BOARD_MAX - STEP * i, type: 'normal' };
+            }
+            NODES[5] = { id: 5, x: BOARD_MAX, y: BOARD_MIN, type: 'corner', label: '지름길' };
+            for (let i = 1; i <= 4; i++) {
+                NODES[5 + i] = { id: 5 + i, x: BOARD_MAX - STEP * i, y: BOARD_MIN, type: 'normal' };
+            }
+            NODES[10] = { id: 10, x: BOARD_MIN, y: BOARD_MIN, type: 'corner', label: '지름길' };
+            for (let i = 1; i <= 4; i++) {
+                NODES[10 + i] = { id: 10 + i, x: BOARD_MIN, y: BOARD_MIN + STEP * i, type: 'normal' };
+            }
+            NODES[15] = { id: 15, x: BOARD_MIN, y: BOARD_MAX, type: 'corner' };
+            for (let i = 1; i <= 4; i++) {
+                NODES[15 + i] = { id: 15 + i, x: BOARD_MIN + STEP * i, y: BOARD_MAX, type: 'normal' };
+            }
+            NODES[20] = { id: 20, x: CENTER, y: CENTER, type: 'center', label: '방' };
+
+            const diagDx = (CENTER - BOARD_MIN) / 3;
+            NODES[21] = { id: 21, x: BOARD_MAX - diagDx * 1, y: BOARD_MIN + diagDx * 1, type: 'normal' };
+            NODES[22] = { id: 22, x: BOARD_MAX - diagDx * 2, y: BOARD_MIN + diagDx * 2, type: 'normal' };
+            NODES[23] = { id: 23, x: CENTER - diagDx * 1, y: CENTER + diagDx * 1, type: 'normal' };
+            NODES[24] = { id: 24, x: CENTER - diagDx * 2, y: CENTER + diagDx * 2, type: 'normal' };
+            NODES[25] = { id: 25, x: BOARD_MIN + diagDx * 1, y: BOARD_MIN + diagDx * 1, type: 'normal' };
+            NODES[26] = { id: 26, x: BOARD_MIN + diagDx * 2, y: BOARD_MIN + diagDx * 2, type: 'normal' };
+            NODES[27] = { id: 27, x: CENTER + diagDx * 1, y: CENTER + diagDx * 1, type: 'normal' };
+            NODES[28] = { id: 28, x: CENTER + diagDx * 2, y: CENTER + diagDx * 2, type: 'normal' };
+        }
+
+        function calculateMove(currentNode, steps) {
+            let pos = currentNode;
+            const path = [];
+
+            if (pos === -1) {
+                pos = 1; path.push(pos); steps--;
+            } else if (pos === 5) {
+                pos = 21; path.push(pos); steps--;
+            } else if (pos === 10) {
+                pos = 25; path.push(pos); steps--;
+            } else if (pos === 20) {
+                pos = 27; path.push(pos); steps--;
+            }
+
+            for (let i = 0; i < steps; i++) {
+                if (pos === 'GOAL') break;
+                if (pos === 0) pos = 'GOAL';
+                else if (pos >= 1 && pos <= 18) pos = pos + 1;
+                else if (pos === 19) pos = 0;
+                else if (pos === 21) pos = 22;
+                else if (pos === 22) pos = 20;
+                else if (pos === 20) pos = 23;
+                else if (pos === 23) pos = 24;
+                else if (pos === 24) pos = 15;
+                else if (pos === 25) pos = 26;
+                else if (pos === 26) pos = '20_FROM_NW';
+                else if (pos === '20_FROM_NW') pos = 27;
+                else if (pos === 27) pos = 28;
+                else if (pos === 28) pos = 0;
+
+                path.push(pos === '20_FROM_NW' ? 20 : pos);
+            }
+
+            return { dest: pos === '20_FROM_NW' ? 20 : pos, path };
+        }
+
+        /**
+         * ============================================================================
+         * 2. 게임 상태 및 모드 관리 ('AI' vs 'PVP')
+         * ============================================================================
+         */
+        const YUT_NAMES = {
+            1: { name: '도', desc: '1칸 이동해요!', bonus: false },
+            2: { name: '개', desc: '2칸 이동해요!', bonus: false },
+            3: { name: '걸', desc: '3칸 이동해요!', bonus: false },
+            4: { name: '윷', desc: '4칸 이동 + 한 번 더!', bonus: true },
+            5: { name: '모', desc: '5칸 이동 + 한 번 더!', bonus: true }
+        };
+
+        const REALISTIC_FLAT_PROBABILITY = 0.60;
+        const PIECE_STEP_DELAY_MS = 380;
+
+        let gameMode = 'AI'; // 'AI' | 'PVP'
+        let moveIdCounter = 1;
+        let gameState = {};
+
+        function setGameMode(mode) {
+            if (gameMode === mode && !gameState.gameOver) return;
+            gameMode = mode;
+
+            const btnAi = document.getElementById('mode-ai-btn');
+            const btnPvp = document.getElementById('mode-pvp-btn');
+            const subtitle = document.getElementById('header-subtitle');
+
+            if (mode === 'AI') {
+                btnAi.className = 'px-2.5 py-1 rounded-lg text-xs transition bg-white text-amber-900 shadow font-bold';
+                btnPvp.className = 'px-2.5 py-1 rounded-lg text-xs transition text-amber-700 hover:text-amber-900';
+                subtitle.textContent = '🔵 파란 양 vs 🔴 빨간 양 (AI) • 말 3마리 먼저 들어오면 승리!';
+            } else {
+                btnPvp.className = 'px-2.5 py-1 rounded-lg text-xs transition bg-white text-amber-900 shadow font-bold';
+                btnAi.className = 'px-2.5 py-1 rounded-lg text-xs transition text-amber-700 hover:text-amber-900';
+                subtitle.textContent = '🔵 파란 양 vs 🔴 빨간 양 (친구·팀 대결!) • 함께 즐겨요!';
+            }
+
+            resetGame();
+        }
+
+        function initGameState() {
+            moveIdCounter = 1;
+            gameState = {
+                turn: 'TEAM1', // 'TEAM1'(토끼팀) | 'TEAM2'(곰돌이팀 or AI)
+                throwsLeft: 1,
+                availableMoves: [],
+                selectedMoveId: null,
+                hoveredPieceId: null,
+                isAnimating: false,
+                gameOver: false,
+                pieces: [
+                    { id: 'T1_1', team: 'TEAM1', index: 1, pos: -1 },
+                    { id: 'T1_2', team: 'TEAM1', index: 2, pos: -1 },
+                    { id: 'T1_3', team: 'TEAM1', index: 3, pos: -1 },
+                    { id: 'T2_1', team: 'TEAM2', index: 1, pos: -1 },
+                    { id: 'T2_2', team: 'TEAM2', index: 2, pos: -1 },
+                    { id: 'T2_3', team: 'TEAM2', index: 3, pos: -1 }
+                ]
+            };
+        }
+
+        function isCurrentTurnHuman() {
+            if (gameState.turn === 'TEAM1') return true;
+            return gameMode === 'PVP'; // TEAM2는 친구·팀 대결(PVP)일 때 사람이 조작
+        }
+
+        function getTeamName(team) {
+            if (team === 'TEAM1') return '🔵 파란 양';
+            return gameMode === 'AI' ? '🔴 AI 빨간 양' : '🔴 빨간 양';
+        }
+
+        /**
+         * ============================================================================
+         * 3. 귀여운 SVG 윷판 그리기
+         * ============================================================================
+         */
+        function drawBoard() {
+            const linesGroup = document.getElementById('board-lines');
+            const nodesGroup = document.getElementById('board-nodes');
+            linesGroup.innerHTML = '';
+            nodesGroup.innerHTML = '';
+
+            const lineCoords = [
+                [NODES[0], NODES[5]],
+                [NODES[5], NODES[10]],
+                [NODES[10], NODES[15]],
+                [NODES[15], NODES[0]],
+                [NODES[5], NODES[15]],
+                [NODES[10], NODES[0]]
+            ];
+
+            lineCoords.forEach(([p1, p2]) => {
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('x1', p1.x);
+                line.setAttribute('y1', p1.y);
+                line.setAttribute('x2', p2.x);
+                line.setAttribute('y2', p2.y);
+                linesGroup.appendChild(line);
+            });
+
+            Object.values(NODES).forEach(node => {
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                const isBig = (node.type === 'corner' || node.type === 'center');
+                const radius = isBig ? 25 : 17;
+
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('cx', node.x);
+                circle.setAttribute('cy', node.y);
+                circle.setAttribute('r', radius);
+                circle.setAttribute('fill', node.id === 0 ? '#fde047' : (isBig ? '#fef9c3' : '#ffffff'));
+                circle.setAttribute('stroke', node.id === 0 ? '#ea580c' : '#f59e0b');
+                circle.setAttribute('stroke-width', isBig ? '4' : '3');
+                g.appendChild(circle);
+
+                if (node.id === 0) {
+                    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    text.setAttribute('x', node.x);
+                    text.setAttribute('y', node.y + 44);
+                    text.setAttribute('text-anchor', 'middle');
+                    text.setAttribute('fill', '#c2410c');
+                    text.setAttribute('font-size', '15');
+                    text.setAttribute('font-weight', 'bold');
+                    text.textContent = '🚩 출발 / 도착';
+                    g.appendChild(text);
+                } else if (node.id === 20) {
+                    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    text.setAttribute('x', node.x);
+                    text.setAttribute('y', node.y + 6);
+                    text.setAttribute('text-anchor', 'middle');
+                    text.setAttribute('fill', '#b45309');
+                    text.setAttribute('font-size', '15');
+                    text.textContent = '⭐방';
+                    g.appendChild(text);
+                }
+
+                nodesGroup.appendChild(g);
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 4. 말 렌더링 및 클릭/호버 인터랙션
+         * ============================================================================
+         */
+        function renderPiecesAndHighlights() {
+            const piecesGroup = document.getElementById('board-pieces');
+            const highlightsGroup = document.getElementById('board-highlights');
+            piecesGroup.innerHTML = '';
+            highlightsGroup.innerHTML = '';
+
+            if (gameState.availableMoves.length > 0) {
+                if (!gameState.availableMoves.some(m => m.id === gameState.selectedMoveId)) {
+                    gameState.selectedMoveId = gameState.availableMoves[0].id;
+                }
+            } else {
+                gameState.selectedMoveId = null;
+            }
+
+            const activeHumanTurn = isCurrentTurnHuman();
+            const canMoveNow = (
+                activeHumanTurn &&
+                !gameState.isAnimating &&
+                !gameState.gameOver &&
+                gameState.availableMoves.length > 0 &&
+                gameState.selectedMoveId !== null
+            );
+
+            // 예상 도착지 미리보기
+            if (canMoveNow && gameState.hoveredPieceId) {
+                const selectedMove = gameState.availableMoves.find(m => m.id === gameState.selectedMoveId);
+                const hoveredPiece = gameState.pieces.find(item => item.id === gameState.hoveredPieceId);
+                if (selectedMove && hoveredPiece && hoveredPiece.pos !== 'GOAL') {
+                    const { dest } = calculateMove(hoveredPiece.pos, selectedMove.steps);
+                    const targetNode = dest === 'GOAL' ? NODES[0] : NODES[dest];
+                    const msg = dest === 'GOAL' ? `${hoveredPiece.index}번 완주!` : `${hoveredPiece.index}번 도착!`;
+                    renderPreviewMarker(highlightsGroup, targetNode.x, targetNode.y, msg);
+                }
+            }
+
+            // 말 그룹화
+            const nodeMap = {};
+            gameState.pieces.forEach(p => {
+                if (p.pos >= 0 && p.pos !== 'GOAL') {
+                    if (!nodeMap[p.pos]) nodeMap[p.pos] = [];
+                    nodeMap[p.pos].push(p);
+                }
+            });
+
+            // 현재 차례 팀 말이 위로 오도록 정렬
+            const sortedEntries = Object.entries(nodeMap).sort((a, b) => {
+                const aCur = a[1][0].team === gameState.turn ? 1 : 0;
+                const bCur = b[1][0].team === gameState.turn ? 1 : 0;
+                return aCur - bCur;
+            });
+
+            sortedEntries.forEach(([posStr, stackedPieces]) => {
+                const pos = Number(posStr);
+                const node = NODES[pos];
+                const team = stackedPieces[0].team;
+                const count = stackedPieces.length;
+                const isTeam1 = (team === 'TEAM1');
+                const isClickable = canMoveNow && (team === gameState.turn);
+                const isHovered = stackedPieces.some(p => p.id === gameState.hoveredPieceId);
+
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                g.setAttribute('transform', `translate(${node.x}, ${node.y})`);
+
+                if (isClickable) {
+                    g.style.cursor = 'pointer';
+                    const handleActivate = (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        gameState.hoveredPieceId = null;
+                        triggerHumanPieceMove(stackedPieces[0].id);
+                    };
+                    g.addEventListener('click', handleActivate);
+                    g.addEventListener('touchend', handleActivate, { passive: false });
+                    g.addEventListener('mouseenter', () => {
+                        gameState.hoveredPieceId = stackedPieces[0].id;
+                        renderPiecesAndHighlights();
+                    });
+                    g.addEventListener('mouseleave', () => {
+                        if (stackedPieces.some(p => p.id === gameState.hoveredPieceId)) {
+                            gameState.hoveredPieceId = null;
+                            renderPiecesAndHighlights();
+                        }
+                    });
+
+                    const hitTarget = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    hitTarget.setAttribute('r', '32');
+                    hitTarget.setAttribute('fill', 'transparent');
+                    g.appendChild(hitTarget);
+
+                    const readyRing = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    readyRing.setAttribute('r', '26');
+                    readyRing.setAttribute('fill', isHovered ? 'rgba(250, 204, 21, 0.5)' : 'rgba(250, 204, 21, 0.28)');
+                    readyRing.setAttribute('stroke', '#f59e0b');
+                    readyRing.setAttribute('stroke-width', isHovered ? '5' : '3.5');
+                    readyRing.classList.add('piece-ready-pulse');
+                    g.appendChild(readyRing);
+                }
+
+                // 업힌 말 겹침 표현
+                for (let i = count - 1; i >= 1; i--) {
+                    const stackCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    stackCircle.setAttribute('cx', i * 5);
+                    stackCircle.setAttribute('cy', -i * 5);
+                    stackCircle.setAttribute('r', '20');
+                    stackCircle.setAttribute('fill', isTeam1 ? '#2563eb' : '#e11d48');
+                    stackCircle.setAttribute('stroke', '#ffffff');
+                    stackCircle.setAttribute('stroke-width', '2.5');
+                    g.appendChild(stackCircle);
+                }
+
+                // 메인 말
+                const mainCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                mainCircle.setAttribute('r', '20');
+                mainCircle.setAttribute('fill', isTeam1 ? '#3b82f6' : '#f43f5e');
+                mainCircle.setAttribute('stroke', isHovered ? '#fef08a' : '#ffffff');
+                mainCircle.setAttribute('stroke-width', isHovered ? '4' : '3');
+                mainCircle.setAttribute('filter', 'url(#piece-shadow)');
+                g.appendChild(mainCircle);
+
+                // 말 번호 텍스트
+                const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                label.setAttribute('y', '6');
+                label.setAttribute('text-anchor', 'middle');
+                label.setAttribute('fill', '#ffffff');
+                label.style.pointerEvents = 'none';
+                const nums = stackedPieces.map(p => p.index).sort((a, b) => a - b).join('·');
+                label.setAttribute('font-size', count === 1 ? '18' : (count === 2 ? '14' : '12'));
+                label.textContent = nums;
+                g.appendChild(label);
+
+                piecesGroup.appendChild(g);
+            });
+        }
+
+        function renderPreviewMarker(container, x, y, labelText) {
+            const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            g.setAttribute('transform', `translate(${x}, ${y})`);
+
+            const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            ring.setAttribute('r', '26');
+            ring.setAttribute('fill', 'rgba(250, 204, 21, 0.35)');
+            ring.setAttribute('stroke', '#d97706');
+            ring.setAttribute('stroke-width', '3.5');
+            ring.setAttribute('stroke-dasharray', '6 4');
+            g.appendChild(ring);
+
+            const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            bg.setAttribute('x', '-42');
+            bg.setAttribute('y', '-46');
+            bg.setAttribute('width', '84');
+            bg.setAttribute('height', '22');
+            bg.setAttribute('rx', '11');
+            bg.setAttribute('fill', '#ea580c');
+            bg.setAttribute('stroke', '#ffffff');
+            bg.setAttribute('stroke-width', '2');
+            g.appendChild(bg);
+
+            const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            text.setAttribute('y', '-30');
+            text.setAttribute('text-anchor', 'middle');
+            text.setAttribute('fill', '#ffffff');
+            text.setAttribute('font-size', '12');
+            text.textContent = labelText;
+            g.appendChild(text);
+
+            container.appendChild(g);
+        }
+
+        /**
+         * ============================================================================
+         * 5. UI 패널 업데이트
+         * ============================================================================
+         */
+        function updateUI() {
+            const turnBadge = document.getElementById('turn-badge');
+            const turnDot = document.getElementById('turn-dot');
+            const turnText = document.getElementById('turn-text');
+            const t1Card = document.getElementById('team1-card');
+            const t2Card = document.getElementById('team2-card');
+
+            document.getElementById('team2-label').textContent = gameMode === 'AI' ? '🔴🐑 AI 양' : '🔴🐑 빨간 양';
+            document.getElementById('team2-sublabel').textContent = gameMode === 'AI' ? 'AI가 움직임:' : '말 1·2·3 (클릭):';
+
+            if (gameState.turn === 'TEAM1') {
+                turnBadge.className = 'px-2.5 py-1 rounded-full text-[11px] sm:text-xs flex items-center gap-1.5 border-2 transition-all bg-blue-50 border-blue-400 text-blue-800 shadow-sm';
+                turnDot.className = 'w-2 h-2 rounded-full bg-blue-500 animate-ping';
+                turnText.textContent = '🔵 파란 양 차례';
+                t1Card.className = 'cute-card p-2 border-blue-500 bg-blue-50 ring-2 ring-blue-300';
+                t2Card.className = 'cute-card p-2 border-rose-200 bg-rose-50/30 opacity-80';
+            } else {
+                turnBadge.className = 'px-2.5 py-1 rounded-full text-[11px] sm:text-xs flex items-center gap-1.5 border-2 transition-all bg-rose-50 border-rose-400 text-rose-800 shadow-sm';
+                turnDot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-ping';
+                turnText.textContent = `${getTeamName('TEAM2')} 차례`;
+                t2Card.className = 'cute-card p-2 border-rose-500 bg-rose-50 ring-2 ring-rose-300';
+                t1Card.className = 'cute-card p-2 border-blue-200 bg-blue-50/30 opacity-80';
+            }
+
+            document.getElementById('throws-left-badge').textContent = `남은 기회: ${gameState.throwsLeft}번`;
+            const btnThrow = document.getElementById('btn-throw');
+            btnThrow.disabled = !(isCurrentTurnHuman() && gameState.throwsLeft > 0 && !gameState.isAnimating && !gameState.gameOver);
+
+            renderTeamPanel('TEAM1', 'team1-tokens', 'team1-score', 'blue');
+            renderTeamPanel('TEAM2', 'team2-tokens', 'team2-score', 'rose');
+
+            // 보유한 윷 패 렌더링
+            const movesContainer = document.getElementById('available-moves-container');
+            movesContainer.innerHTML = '';
+
+            if (gameState.availableMoves.length === 0) {
+                movesContainer.innerHTML = '<span class="text-xs sm:text-sm text-amber-500 w-full text-center">아직 던진 윷이 없어요.</span>';
+                document.getElementById('move-count-hint').textContent = gameState.throwsLeft > 0 ? '윷을 던져보세요!' : '잠시만 기다려요';
+            } else {
+                document.getElementById('move-count-hint').textContent = `${gameState.availableMoves.length}개의 패가 있어요`;
+                gameState.availableMoves.forEach(m => {
+                    const isSel = (m.id === gameState.selectedMoveId);
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `px-3.5 py-1.5 rounded-2xl text-sm sm:text-base transition flex items-center gap-1 border-2 ${
+                        isSel 
+                            ? 'bg-amber-400 text-amber-950 border-amber-600 shadow-md scale-105' 
+                            : 'bg-white text-amber-800 border-amber-300 hover:bg-amber-100'
+                    }`;
+                    btn.innerHTML = `<span>${m.name}</span><span class="text-xs opacity-90">(${m.steps}칸)</span>`;
+                    if (isCurrentTurnHuman() && !gameState.isAnimating) {
+                        btn.onclick = () => {
+                            playSFX('click');
+                            gameState.selectedMoveId = m.id;
+                            updateUI();
+                        };
+                    }
+                    movesContainer.appendChild(btn);
+                });
+            }
+
+            renderPiecesAndHighlights();
+            updateGuideMessage();
+        }
+
+        function renderTeamPanel(team, containerId, scoreId, colorName) {
+            const pieces = gameState.pieces.filter(p => p.team === team).sort((a, b) => a.index - b.index);
+            const goaledCount = pieces.filter(p => p.pos === 'GOAL').length;
+            document.getElementById(scoreId).textContent = `완주 ${goaledCount}/3`;
+
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+
+            const isTeamTurn = (gameState.turn === team);
+            const canClickNow = isTeamTurn && isCurrentTurnHuman() && !gameState.isAnimating && !gameState.gameOver && gameState.availableMoves.length > 0 && gameState.selectedMoveId !== null;
+
+            pieces.forEach(piece => {
+                const isGoaled = (piece.pos === 'GOAL');
+                const isOnBoard = (piece.pos >= 0 && !isGoaled);
+                const canClickThis = canClickNow && !isGoaled;
+
+                const stackedCount = isOnBoard ? pieces.filter(p => p.pos === piece.pos).length : 0;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.disabled = !canClickThis;
+                btn.className = `flex flex-col items-center justify-center px-2 py-1 rounded-xl transition transform ${
+                    canClickThis
+                        ? 'hover:scale-110 cursor-pointer bg-amber-50 ring-2 ring-amber-400 shadow-sm'
+                        : isGoaled
+                            ? 'opacity-45 bg-gray-100 cursor-default'
+                            : 'cursor-default'
+                }`;
+
+                const circle = document.createElement('span');
+                circle.className = `w-9 h-9 rounded-full text-base flex items-center justify-center border-2 border-white shadow ${
+                    isGoaled
+                        ? 'bg-gray-400 text-white'
+                        : colorName === 'blue'
+                            ? 'bg-blue-500 text-white'
+                            : 'bg-rose-500 text-white'
+                } ${canClickThis ? 'animate-bounce' : ''}`;
+                circle.textContent = String(piece.index);
+
+                const tag = document.createElement('span');
+                tag.className = `mt-1 text-[10px] px-1.5 py-0.5 rounded-full ${
+                    isGoaled
+                        ? 'bg-gray-200 text-gray-600'
+                        : isOnBoard
+                            ? (colorName === 'blue' ? 'bg-blue-100 text-blue-800' : 'bg-rose-100 text-rose-800')
+                            : 'bg-amber-100 text-amber-800'
+                }`;
+                tag.textContent = isGoaled ? '완주!' : (isOnBoard ? (stackedCount > 1 ? `업힘(${stackedCount})` : '말판') : '대기');
+
+                btn.appendChild(circle);
+                btn.appendChild(tag);
+
+                if (canClickThis) {
+                    btn.onclick = () => {
+                        gameState.hoveredPieceId = null;
+                        triggerHumanPieceMove(piece.id);
+                    };
+                    btn.onmouseenter = () => {
+                        gameState.hoveredPieceId = piece.id;
+                        renderPiecesAndHighlights();
+                    };
+                    btn.onmouseleave = () => {
+                        if (gameState.hoveredPieceId === piece.id) {
+                            gameState.hoveredPieceId = null;
+                            renderPiecesAndHighlights();
+                        }
+                    };
+                }
+
+                container.appendChild(btn);
+            });
+        }
+
+        function updateGuideMessage() {
+            const guide = document.getElementById('action-guide');
+            if (gameState.gameOver) return;
+
+            const teamName = getTeamName(gameState.turn);
+            guide.style.borderLeftColor = gameState.turn === 'TEAM1' ? '#3b82f6' : '#f43f5e';
+
+            if (!isCurrentTurnHuman()) {
+                guide.innerHTML = `<strong>${teamName}</strong>가 열심히 생각하며 윷을 던지고 있어요!`;
+                return;
+            }
+
+            if (gameState.isAnimating) {
+                guide.innerHTML = '🎲 윷가락이 떼굴떼굴~ 말이 신나게 달려가요!';
+            } else if (gameState.throwsLeft > 0 && gameState.availableMoves.length === 0) {
+                guide.innerHTML = `<strong>${teamName}</strong> 차례! 오른쪽의 <strong>[윷 던지기!]</strong> 버튼을 눌러주세요.`;
+            } else if (gameState.throwsLeft > 0 && gameState.availableMoves.length > 0) {
+                const moveObj = gameState.availableMoves.find(m => m.id === gameState.selectedMoveId);
+                guide.innerHTML = `🎉 와아! 한 번 더 던질 수 있어요! <strong>[윷 던지기!]</strong>를 누르거나 <strong>1·2·3번 말</strong>을 눌러 <strong>[${moveObj ? moveObj.name : ''}]</strong>만큼 가요!`;
+            } else if (gameState.availableMoves.length > 0) {
+                const moveObj = gameState.availableMoves.find(m => m.id === gameState.selectedMoveId);
+                guide.innerHTML = `움직일 <strong>1·2·3번 말</strong>을 콕 눌러 <strong>[${moveObj ? moveObj.name : ''}(${moveObj ? moveObj.steps : ''}칸)]</strong>만큼 이동하세요!`;
+            }
+        }
+
+        function addLog(message, team = 'SYSTEM') {
+            const logBox = document.getElementById('game-log');
+            const item = document.createElement('div');
+            let badge = '';
+            if (team === 'TEAM1') {
+                badge = '<span class="inline-block px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] mr-1">🔵양</span>';
+            } else if (team === 'TEAM2') {
+                badge = `<span class="inline-block px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] mr-1">${gameMode === 'AI' ? '🔴AI양' : '🔴양'}</span>`;
+            } else {
+                badge = '<span class="inline-block px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] mr-1">알림</span>';
+            }
+            item.className = 'bg-amber-50/70 px-2.5 py-1.5 rounded-xl border border-amber-200 text-amber-950 leading-snug';
+            item.innerHTML = `${badge}${message}`;
+            logBox.prepend(item);
+        }
+
+        /**
+         * ============================================================================
+         * 6. 윷 던지기 및 이동 로직
+         * ============================================================================
+         */
+        function throwYutAnimation() {
+            return new Promise((resolve) => {
+                gameState.isAnimating = true;
+                updateUI();
+
+                const sticks = [];
+                let flatCount = 0;
+                for (let i = 0; i < 4; i++) {
+                    const isFlat = Math.random() < REALISTIC_FLAT_PROBABILITY;
+                    if (isFlat) flatCount++;
+                    sticks.push(isFlat);
+                }
+
+                const steps = (flatCount === 0) ? 5 : flatCount;
+                const resultInfo = YUT_NAMES[steps];
+
+                const overlay = document.getElementById('yut-result-overlay');
+                overlay.classList.add('hidden');
+                playSFX('throw');
+
+                for (let i = 0; i < 4; i++) {
+                    const wrap = document.getElementById(`stick-wrap-${i}`);
+                    const stick = document.getElementById(`stick-${i}`);
+
+                    wrap.classList.remove(`throwing-${i}`);
+                    void wrap.offsetWidth;
+
+                    wrap.style.setProperty('--final-rx', '0deg');
+                    wrap.style.setProperty('--final-rz', (Math.random() * 14 - 7).toFixed(1) + 'deg');
+                    stick.style.transition = 'transform 0.75s cubic-bezier(0.22, 1, 0.36, 1)';
+                    stick.style.transform = sticks[i] ? 'rotateY(0deg)' : 'rotateY(180deg)';
+
+                    wrap.classList.add(`throwing-${i}`);
+                }
+
+                setTimeout(() => {
+                    document.getElementById('yut-result-text').textContent = `${resultInfo.name}!`;
+                    document.getElementById('yut-result-sub').textContent = resultInfo.desc;
+                    overlay.classList.remove('hidden');
+                    playSFX(resultInfo.bonus ? 'bonus' : 'result');
+
+                    // 말을 선택해 이동하기 전까지 배너를 계속 표시해 둡니다.
+                    gameState.isAnimating = false;
+                    resolve({ steps, ...resultInfo });
+                }, 880);
+            });
+        }
+
+        async function handleThrowClick() {
+            if (!isCurrentTurnHuman() || gameState.throwsLeft <= 0 || gameState.isAnimating || gameState.gameOver) return;
+
+            gameState.throwsLeft--;
+            const result = await throwYutAnimation();
+
+            const newMove = { id: moveIdCounter++, steps: result.steps, name: result.name };
+            gameState.availableMoves.push(newMove);
+            if (!gameState.selectedMoveId) gameState.selectedMoveId = newMove.id;
+
+            if (result.bonus) {
+                gameState.throwsLeft++;
+                addLog(`우와! <strong>'${result.name}'</strong>! 한 번 더 던져요!`, gameState.turn);
+            } else {
+                addLog(`<strong>'${result.name}'</strong>(${result.steps}칸)가 나왔어요.`, gameState.turn);
+            }
+            updateUI();
+        }
+
+        async function triggerHumanPieceMove(pieceId) {
+            if (!isCurrentTurnHuman() || gameState.isAnimating || gameState.gameOver || !gameState.selectedMoveId) return;
+
+            const moveIndex = gameState.availableMoves.findIndex(m => m.id === gameState.selectedMoveId);
+            if (moveIndex === -1) return;
+            const moveObj = gameState.availableMoves[moveIndex];
+
+            const targetPiece = gameState.pieces.find(p => p.id === pieceId && p.team === gameState.turn);
+            if (!targetPiece || targetPiece.pos === 'GOAL') return;
+
+            const startPos = targetPiece.pos;
+            const movingPieces = (startPos === -1)
+                ? [targetPiece]
+                : gameState.pieces.filter(p => p.team === gameState.turn && p.pos === startPos);
+
+            gameState.availableMoves.splice(moveIndex, 1);
+            gameState.selectedMoveId = gameState.availableMoves.length > 0 ? gameState.availableMoves[0].id : null;
+            gameState.hoveredPieceId = null;
+
+            playSFX('select');
+            const captured = await animateAndApplyMove(gameState.turn, movingPieces, startPos, moveObj);
+            if (checkWinCondition()) return;
+
+            if (captured) {
+                gameState.throwsLeft++;
+                addLog(`💥 상대 말을 잡았어요! <strong>보너스 한 번 더!</strong>`, gameState.turn);
+            }
+
+            if (gameState.throwsLeft > 0 || gameState.availableMoves.length > 0) {
+                updateUI();
+            } else {
+                switchTurn(gameState.turn === 'TEAM1' ? 'TEAM2' : 'TEAM1');
+            }
+        }
+
+        function animateAndApplyMove(team, movingPieces, startPos, moveObj) {
+            return new Promise((resolve) => {
+                // 말을 선택해 이동을 시작하면 결과 배너를 숨깁니다.
+                document.getElementById('yut-result-overlay').classList.add('hidden');
+                gameState.isAnimating = true;
+                updateUI();
+
+                const { dest, path } = calculateMove(startPos, moveObj.steps);
+                const enemyTeam = team === 'TEAM1' ? 'TEAM2' : 'TEAM1';
+                const numLabel = `${movingPieces.map(p => `${p.index}번`).sort().join(', ')} 말`;
+
+                let stepIdx = 0;
+                const stepInterval = setInterval(() => {
+                    if (stepIdx < path.length) {
+                        movingPieces.forEach(p => { p.pos = path[stepIdx]; });
+                        renderPiecesAndHighlights();
+                        playSFX('step');
+                        stepIdx++;
+                    } else {
+                        clearInterval(stepInterval);
+                        let captured = false;
+
+                        if (dest === 'GOAL') {
+                            movingPieces.forEach(p => { p.pos = 'GOAL'; });
+                            playSFX('goal');
+                            launchFireworks('goal');
+                            addLog(`🎊 <strong>${numLabel}</strong>이 결승점에 도착했어요!`, team);
+                        } else {
+                            const enemies = gameState.pieces.filter(p => p.team === enemyTeam && p.pos === dest);
+                            if (enemies.length > 0) {
+                                enemies.forEach(ep => { ep.pos = -1; });
+                                captured = true;
+                                playSFX('capture');
+                                launchFireworks('capture');
+                            }
+
+                            const allies = gameState.pieces.filter(p => p.team === team && p.pos === dest && !movingPieces.includes(p));
+                            if (allies.length > 0) {
+                                if (!captured) playSFX('stack');
+                                addLog(`🤝 같은 팀 말이 <strong>${allies.length + movingPieces.length}마리</strong> 업혔어요!`, team);
+                            } else if (!captured) {
+                                addLog(`${numLabel}이 '${moveObj.name}'(${moveObj.steps}칸)만큼 갔어요.`, team);
+                            }
+                        }
+
+                        gameState.isAnimating = false;
+                        updateUI();
+                        resolve(captured);
+                    }
+                }, PIECE_STEP_DELAY_MS);
+            });
+        }
+
+        async function switchTurn(nextTurn) {
+            if (gameState.gameOver) return;
+            document.getElementById('yut-result-overlay').classList.add('hidden');
+            gameState.turn = nextTurn;
+            gameState.throwsLeft = 1;
+            gameState.availableMoves = [];
+            gameState.selectedMoveId = null;
+            gameState.hoveredPieceId = null;
+            updateUI();
+
+            if (nextTurn === 'TEAM2' && gameMode === 'AI') {
+                await runAITurn();
+            }
+        }
+
+        async function runAITurn() {
+            await delay(700);
+            while (gameState.turn === 'TEAM2' && gameMode === 'AI' && !gameState.gameOver) {
+                while (gameState.throwsLeft > 0 && !gameState.gameOver) {
+                    gameState.throwsLeft--;
+                    const result = await throwYutAnimation();
+                    gameState.availableMoves.push({ id: moveIdCounter++, steps: result.steps, name: result.name });
+
+                    if (result.bonus) {
+                        gameState.throwsLeft++;
+                        addLog(`<strong>'${result.name}'</strong>! 한 번 더 던져요!`, 'TEAM2');
+                    } else {
+                        addLog(`<strong>'${result.name}'</strong>(${result.steps}칸)가 나왔어요.`, 'TEAM2');
+                    }
+                    updateUI();
+                    await delay(600);
+                }
+
+                if (gameState.availableMoves.length > 0 && !gameState.gameOver) {
+                    const best = chooseBestAIMove();
+                    if (!best) break;
+                    const idx = gameState.availableMoves.findIndex(m => m.id === best.move.id);
+                    gameState.availableMoves.splice(idx, 1);
+
+                    const captured = await animateAndApplyMove('TEAM2', best.pieces, best.startPos, best.move);
+                    if (checkWinCondition()) return;
+
+                    if (captured) {
+                        gameState.throwsLeft++;
+                        addLog(`💥 빨간 양이 파란 양 말을 잡았어요! <strong>한 번 더!</strong>`, 'TEAM2');
+                    }
+                    updateUI();
+                    await delay(550);
+                } else {
+                    break;
+                }
+            }
+            if (!gameState.gameOver) switchTurn('TEAM1');
+        }
+
+        function chooseBestAIMove() {
+            const candidates = [];
+            const visited = new Set();
+
+            gameState.pieces.filter(p => p.team === 'TEAM2' && p.pos >= 0 && p.pos !== 'GOAL').forEach(p => {
+                if (!visited.has(p.pos)) {
+                    visited.add(p.pos);
+                    candidates.push({ startPos: p.pos, pieces: gameState.pieces.filter(x => x.team === 'TEAM2' && x.pos === p.pos) });
+                }
+            });
+
+            const waiting = gameState.pieces.find(p => p.team === 'TEAM2' && p.pos === -1);
+            if (waiting) candidates.push({ startPos: -1, pieces: [waiting] });
+            if (candidates.length === 0) return null;
+
+            let bestScore = -99999;
+            let bestChoice = null;
+
+            for (const move of gameState.availableMoves) {
+                for (const cand of candidates) {
+                    const { dest } = calculateMove(cand.startPos, move.steps);
+                    let score = move.steps * 10;
+
+                    if (dest !== 'GOAL') {
+                        const enemies = gameState.pieces.filter(p => p.team === 'TEAM1' && p.pos === dest);
+                        if (enemies.length > 0) score += 500 + enemies.length * 150;
+                    }
+                    if (dest === 'GOAL') score += 450 + cand.pieces.length * 120;
+                    if (dest !== 'GOAL' && cand.startPos !== dest) {
+                        if (gameState.pieces.some(p => p.team === 'TEAM2' && p.pos === dest)) score += 240;
+                    }
+                    if (dest === 5 || dest === 10 || dest === 20) score += 180;
+                    score += cand.startPos === -1 ? (move.steps >= 4 ? 90 : 30) : 60;
+
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestChoice = { move, startPos: cand.startPos, pieces: cand.pieces };
+                    }
+                }
+            }
+            return bestChoice;
+        }
+
+        function checkWinCondition() {
+            const t1 = gameState.pieces.filter(p => p.team === 'TEAM1' && p.pos === 'GOAL').length;
+            const t2 = gameState.pieces.filter(p => p.team === 'TEAM2' && p.pos === 'GOAL').length;
+
+            if (t1 === 3 || t2 === 3) {
+                gameState.gameOver = true;
+                updateUI();
+
+                const icon = document.getElementById('gameover-icon');
+                const title = document.getElementById('gameover-title');
+                const desc = document.getElementById('gameover-desc');
+
+                if (t1 === 3) {
+                    icon.textContent = '🐑🏆';
+                    title.textContent = '파란 양팀 승리!';
+                    title.className = 'text-3xl text-blue-600 mb-2';
+                    desc.textContent = '축하해요! 파란 양 말 3마리가 모두 먼저 도착했어요!';
+                } else {
+                    icon.textContent = '🐑🏆';
+                    title.textContent = `${getTeamName('TEAM2')} 승리!`;
+                    title.className = 'text-3xl text-rose-600 mb-2';
+                    desc.textContent = `축하해요! ${getTeamName('TEAM2')} 말 3마리가 모두 먼저 도착했어요!`;
+                }
+
+                playSFX('win');
+                launchFireworks('win');
+                document.getElementById('gameover-modal').classList.remove('hidden');
+                return true;
+            }
+            return false;
+        }
+
+        /**
+         * ============================================================================
+         * 7. 화면 전체 풀스크린 불꽃놀이(Canvas) & 정중앙 이벤트 오버레이
+         * ============================================================================
+         */
+        let fwAnimationId = null;
+        let fwHideTimer = null;
+
+        function launchFireworks(type = 'goal') {
+            const overlay = document.getElementById('firework-overlay');
+            const canvas = document.getElementById('firework-canvas');
+            const banner = document.getElementById('firework-banner');
+            const fwEmoji = document.getElementById('fw-emoji');
+            const fwTitle = document.getElementById('fw-title');
+            const fwSub = document.getElementById('fw-sub');
+            if (!overlay || !canvas) return;
+
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            // 이벤트 종류별 정중앙 메시지 설정
+            if (type === 'capture') {
+                fwEmoji.textContent = '💥🔥';
+                fwTitle.textContent = '잡았다!!';
+                fwTitle.className = 'relative text-5xl sm:text-7xl font-normal tracking-wider text-amber-300 drop-shadow-[0_6px_0_rgba(159,18,57,0.95)]';
+                fwSub.textContent = '상대 말을 잡아서 한 번 더 던져요!';
+            } else if (type === 'win') {
+                fwEmoji.textContent = '🏆🎉';
+                fwTitle.textContent = '대단해! 승리!';
+                fwTitle.className = 'relative text-5xl sm:text-7xl font-normal tracking-wider text-yellow-300 drop-shadow-[0_6px_0_rgba(30,64,175,0.95)]';
+                fwSub.textContent = '말 3마리가 모두 결승점에 도착했어요!';
+            } else {
+                fwEmoji.textContent = '🎊⭐';
+                fwTitle.textContent = '골인! 도착!';
+                fwTitle.className = 'relative text-5xl sm:text-7xl font-normal tracking-wider text-sky-300 drop-shadow-[0_6px_0_rgba(15,118,110,0.95)]';
+                fwSub.textContent = '와아! 멋진 완주예요!';
+            }
+
+            // 오버레이 표시 및 중앙 배너 팝 애니메이션 재실행
+            overlay.classList.remove('hidden');
+            banner.classList.remove('celebration-pop');
+            void banner.offsetWidth;
+            banner.classList.add('celebration-pop');
+
+            // 기존 애니메이션 정리
+            if (fwAnimationId) cancelAnimationFrame(fwAnimationId);
+            if (fwHideTimer) clearTimeout(fwHideTimer);
+
+            const palettes = type === 'capture'
+                ? ['#ff3b30', '#ff9500', '#ffcc00', '#ff2d55', '#ffffff']
+                : ['#ffd60a', '#32ade6', '#ff375f', '#30d158', '#bf5af2', '#ff9f0a', '#ffffff'];
+
+            const particles = [];
+            const rockets = [];
+
+            function createBurst(x, y, count = 75) {
+                const color = palettes[Math.floor(Math.random() * palettes.length)];
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 2.5 + Math.random() * 8.5;
+                    particles.push({
+                        x, y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        radius: 2.5 + Math.random() * 3.5,
+                        color: i % 3 === 0 ? '#ffffff' : color,
+                        alpha: 1,
+                        decay: 0.011 + Math.random() * 0.012,
+                        gravity: 0.11
+                    });
+                }
+            }
+
+            function spawnRocket() {
+                rockets.push({
+                    x: canvas.width * (0.15 + Math.random() * 0.7),
+                    y: canvas.height,
+                    vy: -(11 + Math.random() * 5),
+                    targetY: canvas.height * (0.18 + Math.random() * 0.42),
+                    color: palettes[Math.floor(Math.random() * palettes.length)]
+                });
+            }
+
+            // 시작하자마자 양옆·상단에서 3발 즉시 폭발
+            createBurst(canvas.width * 0.25, canvas.height * 0.32, 85);
+            createBurst(canvas.width * 0.75, canvas.height * 0.32, 85);
+            createBurst(canvas.width * 0.5, canvas.height * 0.24, 95);
+
+            const duration = type === 'win' ? 3200 : 2100;
+            const endTime = Date.now() + duration;
+            let lastRocketTime = 0;
+
+            function loop() {
+                const now = Date.now();
+                // 은은한 잔상 효과로 진짜 밤하늘 불꽃놀이 느낌 연출
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.globalCompositeOperation = 'lighter';
+
+                if (now < endTime - 400 && now - lastRocketTime > 260) {
+                    spawnRocket();
+                    lastRocketTime = now;
+                }
+
+                // 로켓 상승
+                for (let i = rockets.length - 1; i >= 0; i--) {
+                    const r = rockets[i];
+                    r.y += r.vy;
+                    ctx.beginPath();
+                    ctx.arc(r.x, r.y, 4, 0, Math.PI * 2);
+                    ctx.fillStyle = r.color;
+                    ctx.fill();
+
+                    if (r.y <= r.targetY) {
+                        createBurst(r.x, r.y, type === 'win' ? 90 : 70);
+                        rockets.splice(i, 1);
+                    }
+                }
+
+                // 불꽃 입자 확산
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += p.gravity;
+                    p.vx *= 0.985;
+                    p.alpha -= p.decay;
+
+                    if (p.alpha <= 0) {
+                        particles.splice(i, 1);
+                        continue;
+                    }
+
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, p.alpha);
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = p.color;
+                    ctx.shadowColor = p.color;
+                    ctx.shadowBlur = 12;
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                if (now < endTime || particles.length > 0 || rockets.length > 0) {
+                    fwAnimationId = requestAnimationFrame(loop);
+                } else {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    overlay.classList.add('hidden');
+                    fwAnimationId = null;
+                }
+            }
+
+            fwAnimationId = requestAnimationFrame(loop);
+
+            // 지정된 시간이 지나면 부드럽게 게임 화면으로 복귀
+            fwHideTimer = setTimeout(() => {
+                overlay.classList.add('hidden');
+                if (fwAnimationId) {
+                    cancelAnimationFrame(fwAnimationId);
+                    fwAnimationId = null;
+                }
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }, duration + 450);
+        }
+
+        function delay(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+        function openRulesModal() { document.getElementById('rules-modal').classList.remove('hidden'); }
+        function closeRulesModal() { document.getElementById('rules-modal').classList.add('hidden'); }
+
+        function resetGame() {
+            document.getElementById('gameover-modal').classList.add('hidden');
+            document.getElementById('yut-result-overlay').classList.add('hidden');
+            document.getElementById('game-log').innerHTML = '';
+            initGameState();
+            updateUI();
+            addLog(`${gameMode === 'AI' ? 'AI와 대결' : '친구·팀 대결'} 시작! 파란 양팀부터 윷을 던져요!`, 'SYSTEM');
+        }
+
+        window.onload = function () {
+            initBoardCoordinates();
+            drawBoard();
+            resetGame();
+        };
+    </script>
+</body>
+</html>

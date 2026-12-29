@@ -168,21 +168,21 @@
     </div>
 
     <!-- 하단 모바일 터치 컨트롤러 (데스크탑에서도 클릭 가능) -->
-    <div class="w-full max-w-4xl flex justify-between items-center mt-3 px-4 sm:hidden z-10">
-        <div id="joystick-zone">
-            <div id="joystick-knob"></div>
+    <!-- 하단 터치/마우스 컨트롤러 (왼쪽: 조이스틱, 오른쪽: 공격 버튼) -->
+    <div class="w-full max-w-4xl flex justify-between items-center mt-3 px-4 z-10">
+        <div class="flex items-center gap-3">
+            <div id="joystick-zone" class="cursor-pointer">
+                <div id="joystick-knob"></div>
+            </div>
+            <span class="hidden sm:inline text-xs text-slate-300 font-bold">드래그/터치 이동</span>
         </div>
-        <button id="mobile-attack-btn" class="attack-btn w-24 h-24 rounded-full text-white font-black text-lg flex flex-col items-center justify-center">
+        <div class="hidden md:flex items-center gap-3 text-xs text-slate-400">
+            <span><strong class="text-cyan-300">동료 AI:</strong> 민수(전사), 지영(궁수)이 자동으로 함께 싸웁니다!</span>
+        </div>
+        <button id="mobile-attack-btn" class="attack-btn w-20 h-20 sm:w-24 sm:h-24 rounded-full text-white font-black text-base sm:text-lg flex flex-col items-center justify-center cursor-pointer">
             <span>⚔️</span>
             <span class="text-xs mt-1">공격</span>
         </button>
-    </div>
-
-    <!-- PC용 하단 안내 문구 -->
-    <div class="hidden sm:flex items-center gap-4 mt-3 text-xs text-slate-400">
-        <span><strong class="text-cyan-300">동료 AI:</strong> 민수(전사), 지영(궁수)이 자동으로 함께 싸웁니다!</span>
-        <span>•</span>
-        <span><strong class="text-amber-300">팁:</strong> 괴물을 처치해 경험치를 모아 무기를 전설의 검까지 업그레이드하세요.</span>
     </div>
 
     <script>
@@ -1031,8 +1031,15 @@
         joyZone.addEventListener('touchstart', handleJoyStart, { passive: false });
         joyZone.addEventListener('touchmove', handleJoyMove, { passive: false });
         joyZone.addEventListener('touchend', handleJoyEnd);
+        joyZone.addEventListener('mousedown', handleJoyStart);
+        window.addEventListener('mousemove', handleJoyMove);
+        window.addEventListener('mouseup', handleJoyEnd);
 
         document.getElementById('mobile-attack-btn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            playerAttack();
+        });
+        document.getElementById('mobile-attack-btn').addEventListener('mousedown', (e) => {
             e.preventDefault();
             playerAttack();
         });

@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>미로 던전 생존기 - 친구들과 함께 보스 처치!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+        }
+
+        canvas {
+            display: block;
+            background-color: #1e293b;
+            box-shadow: 0 0 25px rgba(0, 0, 0, 0.7);
+            border-radius: 12px;
+        }
+
+        /* 커스텀 버튼 스타일 */
+        .game-btn {
+            background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+            border: 2px solid #60a5fa;
+            box-shadow: 0 4px 15px rgba(37, 99, 235, 0.4);
+            transition: all 0.15s ease;
+        }
+        .game-btn:active {
+            transform: scale(0.95);
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.6);
+        }
+
+        .attack-btn {
+            background: radial-gradient(circle, #ef4444, #b91c1c);
+            border: 3px solid #fca5a5;
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
+        }
+        .attack-btn:active {
+            transform: scale(0.9);
+            background: radial-gradient(circle, #dc2626, #991b1b);
+        }
+
+        /* 조이스틱 영역 */
+        #joystick-zone {
+            width: 120px;
+            height: 120px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            border-radius: 50%;
+            position: relative;
+            backdrop-filter: blur(4px);
+        }
+        #joystick-knob {
+            width: 50px;
+            height: 50px;
+            background: rgba(255, 255, 255, 0.6);
+            border-radius: 50%;
+            position: absolute;
+            top: 35px;
+            left: 35px;
+            box-shadow: 0 0 10px rgba(255,255,255,0.5);
+            pointer-events: none;
+        }
+
+        /* 데미지 플로팅 효과 등 */
+        .hud-card {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen w-full p-2 sm:p-4">
+
+    <!-- 상단 HUD -->
+    <div class="w-full max-w-4xl flex flex-wrap justify-between items-center gap-2 mb-2 z-10">
+        <!-- 스테이지 및 보스/몬스터 정보 -->
+        <div class="hud-card px-3 py-2 rounded-xl flex items-center gap-3 shadow-lg">
+            <div class="text-center">
+                <span class="text-xs text-slate-400 block">STAGE</span>
+                <span id="stage-display" class="text-xl font-black text-amber-400">1 / 10</span>
+            </div>
+            <div class="h-8 w-px bg-slate-700"></div>
+            <div>
+                <span class="text-xs text-slate-400 block">남은 몬스터</span>
+                <span id="enemy-count" class="text-lg font-bold text-rose-400">0</span>
+            </div>
+        </div>
+
+        <!-- 무기 정보 -->
+        <div class="hud-card px-3 py-2 rounded-xl flex items-center gap-3 shadow-lg flex-1 min-w-[200px] max-w-xs">
+            <div id="weapon-icon" class="text-3xl bg-slate-800 p-1.5 rounded-lg border border-slate-600">🪵</div>
+            <div class="flex-1">
+                <div class="flex justify-between items-baseline">
+                    <span id="weapon-name" class="text-sm font-bold text-emerald-300">부러진 나뭇가지</span>
+                    <span id="weapon-lv" class="text-xs font-bold text-amber-300">Lv.1</span>
+                </div>
+                <!-- 무기 강화 게이지 (경험치) -->
+                <div class="w-full bg-slate-700 h-2.5 rounded-full mt-1 overflow-hidden">
+                    <div id="xp-bar" class="bg-gradient-to-r from-emerald-400 to-cyan-400 h-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 체력 및 컨트롤 버튼 -->
+        <div class="hud-card px-3 py-2 rounded-xl flex items-center gap-3 shadow-lg">
+            <div class="w-28 sm:w-36">
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="text-rose-400 font-bold">HP</span>
+                    <span id="hp-text" class="font-bold">100/100</span>
+                </div>
+                <div class="w-full bg-slate-700 h-3 rounded-full overflow-hidden">
+                    <div id="hp-bar" class="bg-gradient-to-r from-rose-500 to-orange-400 h-full transition-all duration-200" style="width: 100%"></div>
+                </div>
+            </div>
+            <button id="restart-btn" class="bg-slate-700 hover:bg-slate-600 text-xs font-bold px-2.5 py-2 rounded-lg border border-slate-500 transition">
+                🔄 재시작
+            </button>
+        </div>
+    </div>
+
+    <!-- 게임 캔버스 컨테이너 -->
+    <div id="canvas-container" class="relative w-full max-w-4xl aspect-[16/10] sm:aspect-[16/9] flex items-center justify-center">
+        <canvas id="gameCanvas" class="w-full h-full"></canvas>
+
+        <!-- 보스 체력바 (10단계용) -->
+        <div id="boss-hud" class="hidden absolute top-3 left-1/2 -translate-x-1/2 w-3/4 max-w-md hud-card px-4 py-2 rounded-xl border-rose-500/60 shadow-[0_0_20px_rgba(244,63,94,0.4)]">
+            <div class="flex justify-between text-xs font-black text-rose-400 mb-1">
+                <span>👑 미로의 대마왕 (BOSS)</span>
+                <span id="boss-hp-text">2000 / 2000</span>
+            </div>
+            <div class="w-full bg-slate-800 h-3.5 rounded-full overflow-hidden border border-rose-500/40">
+                <div id="boss-hp-bar" class="bg-gradient-to-r from-red-600 via-rose-500 to-amber-500 h-full transition-all duration-150" style="width: 100%"></div>
+            </div>
+        </div>
+
+        <!-- 스테이지 알림 배너 -->
+        <div id="stage-banner" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div class="bg-slate-900/80 border-2 border-amber-400 px-8 py-4 rounded-2xl shadow-2xl transform transition-all animate-bounce">
+                <h2 id="banner-text" class="text-3xl sm:text-4xl font-black text-amber-300 tracking-wider">STAGE 1</h2>
+            </div>
+        </div>
+
+        <!-- 시작/게임오버/클리어 모달 -->
+        <div id="overlay-modal" class="absolute inset-0 bg-slate-900/85 backdrop-blur-sm rounded-xl flex flex-col items-center justify-center p-6 text-center z-20">
+            <div id="modal-icon" class="text-6xl mb-3">⚔️</div>
+            <h1 id="modal-title" class="text-3xl sm:text-4xl font-black text-white mb-2">미로 던전 생존기</h1>
+            <p id="modal-desc" class="text-slate-300 text-sm sm:text-base max-w-md mb-6 leading-relaxed">
+                부러진 나뭇가지로 시작해 미로 속 괴물들을 처치하세요!<br>
+                괴물을 잡을수록 <span class="text-amber-300 font-bold">무기가 진화</span>합니다.<br>
+                <span class="text-cyan-300 font-bold">든든한 친구들(민수, 지영)</span>과 함께 10단계 보스를 물리치세요!
+            </p>
+            <div class="flex flex-wrap gap-2 justify-center mb-6 text-xs text-slate-400">
+                <span class="bg-slate-800 px-3 py-1 rounded-full border border-slate-700">이동: 방향키 / WASD</span>
+                <span class="bg-slate-800 px-3 py-1 rounded-full border border-slate-700">공격: 스페이스바 / 클릭</span>
+                <span class="bg-slate-800 px-3 py-1 rounded-full border border-slate-700">모바일: 하단 터치 버튼</span>
+            </div>
+            <button id="start-btn" class="game-btn px-8 py-3.5 rounded-full text-lg font-black text-white tracking-wide cursor-pointer">
+                게임 시작하기
+            </button>
+        </div>
+    </div>
+
+    <!-- 하단 모바일 터치 컨트롤러 (데스크탑에서도 클릭 가능) -->
+    <div class="w-full max-w-4xl flex justify-between items-center mt-3 px-4 sm:hidden z-10">
+        <div id="joystick-zone">
+            <div id="joystick-knob"></div>
+        </div>
+        <button id="mobile-attack-btn" class="attack-btn w-24 h-24 rounded-full text-white font-black text-lg flex flex-col items-center justify-center">
+            <span>⚔️</span>
+            <span class="text-xs mt-1">공격</span>
+        </button>
+    </div>
+
+    <!-- PC용 하단 안내 문구 -->
+    <div class="hidden sm:flex items-center gap-4 mt-3 text-xs text-slate-400">
+        <span><strong class="text-cyan-300">동료 AI:</strong> 민수(전사), 지영(궁수)이 자동으로 함께 싸웁니다!</span>
+        <span>•</span>
+        <span><strong class="text-amber-300">팁:</strong> 괴물을 처치해 경험치를 모아 무기를 전설의 검까지 업그레이드하세요.</span>
+    </div>
+
+    <script>
+        /**
+         * 게임 설정 및 무기 데이터
+         */
+        const WEAPONS = [
+            { name: "부러진 나뭇가지", icon: "🪵", damage: 12, range: 45, cooldown: 380, color: "#a16207", reqXp: 30, type: "melee" },
+            { name: "녹슨 쇠파이프", icon: "🔧", damage: 22, range: 52, cooldown: 340, color: "#94a3b8", reqXp: 70, type: "melee" },
+            { name: "돌 도끼", icon: "🪓", damage: 36, range: 58, cooldown: 310, color: "#78716c", reqXp: 130, type: "melee" },
+            { name: "강철 장검", icon: "🗡️", damage: 55, range: 68, cooldown: 270, color: "#e2e8f0", reqXp: 210, type: "melee" },
+            { name: "화염의 대검", icon: "🔥", damage: 85, range: 80, cooldown: 240, color: "#f97316", reqXp: 320, type: "melee" },
+            { name: "번개의 창", icon: "⚡", damage: 120, range: 110, cooldown: 220, color: "#38bdf8", reqXp: 460, type: "melee" },
+            { name: "신화의 엑스칼리버", icon: "✨", damage: 180, range: 130, cooldown: 180, color: "#facc15", reqXp: 99999, type: "melee" }
+        ];
+
+        // 캔버스 및 컨텍스트
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvas-container');
+
+        // UI 요소들
+        const stageDisplay = document.getElementById('stage-display');
+        const enemyCountDisplay = document.getElementById('enemy-count');
+        const weaponIconEl = document.getElementById('weapon-icon');
+        const weaponNameEl = document.getElementById('weapon-name');
+        const weaponLvEl = document.getElementById('weapon-lv');
+        const xpBarEl = document.getElementById('xp-bar');
+        const hpBarEl = document.getElementById('hp-bar');
+        const hpTextEl = document.getElementById('hp-text');
+        const bossHud = document.getElementById('boss-hud');
+        const bossHpBar = document.getElementById('boss-hp-bar');
+        const bossHpText = document.getElementById('boss-hp-text');
+        const stageBanner = document.getElementById('stage-banner');
+        const bannerText = document.getElementById('banner-text');
+        const overlayModal = document.getElementById('overlay-modal');
+        const modalIcon = document.getElementById('modal-icon');
+        const modalTitle = document.getElementById('modal-title');
+        const modalDesc = document.getElementById('modal-desc');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+
+        // 가상 월드 해상도 (미로 기반)
+        const TILE_SIZE = 48;
+        const COLS = 21; // 홀수
+        const ROWS = 13; // 홀수
+        const WORLD_W = COLS * TILE_SIZE;
+        const WORLD_H = ROWS * TILE_SIZE;
+
+        // 게임 상태 변수
+        let gameState = 'START'; // START, PLAYING, GAMEOVER, VICTORY
+        let stage = 1;
+        const MAX_STAGE = 10;
+        let maze = []; // 1: 벽, 0: 길
+        let player;
+        let friends = [];
+        let enemies = [];
+        let projectiles = [];
+        let particles = [];
+        let floatingTexts = [];
+        let keys = {};
+        let lastTime = 0;
+
+        // 조이스틱 상태
+        let joystickActive = false;
+        let joystickVec = { x: 0, y: 0 };
+
+        // 캔버스 크기 반응형 조정
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            canvas.width = WORLD_W;
+            canvas.height = WORLD_H;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        /**
+         * 미로 생성 알고리즘 (재귀적 백트래킹 + 통로 확장으로 동료/전투 쾌적화)
+         */
+        function generateMaze() {
+            maze = Array.from({ length: ROWS }, () => Array(COLS).fill(1));
+
+            function carve(r, c) {
+                const dirs = [
+                    [0, -2], [0, 2], [-2, 0], [2, 0]
+                ].sort(() => Math.random() - 0.5);
+
+                for (let [dr, dc] of dirs) {
+                    const nr = r + dr;
+                    const nc = c + dc;
+                    if (nr > 0 && nr < ROWS - 1 && nc > 0 && nc < COLS - 1 && maze[nr][nc] === 1) {
+                        maze[r + dr / 2][c + dc / 2] = 0;
+                        maze[nr][nc] = 0;
+                        carve(nr, nc);
+                    }
+                }
+            }
+
+            maze[1][1] = 0;
+            carve(1, 1);
+
+            // 중앙 보스 방 및 전투 공간 확보 (이동 및 다중 전투 편리)
+            const midR = Math.floor(ROWS / 2);
+            const midC = Math.floor(COLS / 2);
+            for (let r = midR - 2; r <= midR + 2; r++) {
+                for (let c = midC - 3; c <= midC + 3; c++) {
+                    if (r > 0 && r < ROWS - 1 && c > 0 && c < COLS - 1) {
+                        maze[r][c] = 0;
+                    }
+                }
+            }
+
+            // 랜덤하게 벽 일부 제거하여 순환형 미로 만들기 (갇힘 방지)
+            for (let i = 0; i < 18; i++) {
+                const rr = 1 + Math.floor(Math.random() * (ROWS - 2));
+                const cc = 1 + Math.floor(Math.random() * (COLS - 2));
+                maze[rr][cc] = 0;
+            }
+        }
+
+        // 빈 타일 좌표 반환
+        function getRandomEmptyPos(minDistFromPlayer = 150) {
+            for (let tries = 0; tries < 100; tries++) {
+                const c = 1 + Math.floor(Math.random() * (COLS - 2));
+                const r = 1 + Math.floor(Math.random() * (ROWS - 2));
+                if (maze[r][c] === 0) {
+                    const x = c * TILE_SIZE + TILE_SIZE / 2;
+                    const y = r * TILE_SIZE + TILE_SIZE / 2;
+                    if (!player || Math.hypot(x - player.x, y - player.y) > minDistFromPlayer) {
+                        return { x, y };
+                    }
+                }
+            }
+            return { x: WORLD_W / 2, y: WORLD_H / 2 };
+        }
+
+        // 벽 충돌 체크
+        function isWall(x, y, radius = 14) {
+            const points = [
+                [x - radius, y - radius],
+                [x + radius, y - radius],
+                [x - radius, y + radius],
+                [x + radius, y + radius]
+            ];
+            for (let [px, py] of points) {
+                const c = Math.floor(px / TILE_SIZE);
+                const r = Math.floor(py / TILE_SIZE);
+                if (r < 0 || r >= ROWS || c < 0 || c >= COLS || maze[r][c] === 1) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * 게임 초기화
+         */
+        function initGame() {
+            stage = 1;
+            player = {
+                x: TILE_SIZE * 1.5,
+                y: TILE_SIZE * 1.5,
+                radius: 14,
+                speed: 220,
+                hp: 100,
+                maxHp: 100,
+                xp: 0,
+                weaponIdx: 0,
+                facing: { x: 1, y: 0 },
+                lastAttack: 0,
+                attackAnim: 0,
+                invuln: 0
+            };
+
+            // 친구 AI 동료들 (민수: 전사, 지영: 원거리 궁수)
+            friends = [
+                {
+                    name: "민수",
+                    role: "melee",
+                    x: TILE_SIZE * 2.5,
+                    y: TILE_SIZE * 1.5,
+                    radius: 13,
+                    speed: 195,
+                    color: "#3b82f6",
+                    lastAttack: 0,
+                    attackAnim: 0,
+                    facing: { x: 1, y: 0 }
+                },
+                {
+                    name: "지영",
+                    role: "ranged",
+                    x: TILE_SIZE * 1.5,
+                    y: TILE_SIZE * 2.5,
+                    radius: 12,
+                    speed: 185,
+                    color: "#10b981",
+                    lastAttack: 0,
+                    attackAnim: 0,
+                    facing: { x: 1, y: 0 }
+                }
+            ];
+
+            projectiles = [];
+            particles = [];
+            floatingTexts = [];
+            setupStage(1);
+            updateHUD();
+        }
+
+        /**
+         * 스테이지 세팅
+         */
+        function setupStage(stageNum) {
+            stage = stageNum;
+            generateMaze();
+            enemies = [];
+            projectiles = [];
+
+            // 플레이어 및 동료 시작 위치 재정렬
+            player.x = TILE_SIZE * 1.5;
+            player.y = TILE_SIZE * 1.5;
+            friends[0].x = TILE_SIZE * 1.5 + 24;
+            friends[0].y = TILE_SIZE * 1.5;
+            friends[1].x = TILE_SIZE * 1.5;
+            friends[1].y = TILE_SIZE * 1.5 + 24;
+
+            // 스테이지 클리어 시 소폭 체력 회복
+            if (stage > 1) {
+                player.hp = Math.min(player.maxHp, player.hp + 25);
+                addFloatingText(player.x, player.y - 25, "HP +25", "#4ade80");
+            }
+
+            if (stage < MAX_STAGE) {
+                bossHud.classList.add('hidden');
+                const count = 4 + stage * 2;
+                for (let i = 0; i < count; i++) {
+                    const pos = getRandomEmptyPos(180);
+                    const isFast = Math.random() < 0.25 && stage >= 3;
+                    const maxHp = Math.floor((25 + stage * 22) * (isFast ? 0.7 : 1));
+                    enemies.push({
+                        x: pos.x,
+                        y: pos.y,
+                        radius: isFast ? 12 : 16,
+                        speed: (isFast ? 125 : 75) + stage * 4,
+                        hp: maxHp,
+                        maxHp: maxHp,
+                        damage: 6 + stage * 2,
+                        xpReward: 12 + stage * 5,
+                        color: isFast ? "#f59e0b" : "#ef4444",
+                        emoji: isFast ? "🦇" : (stage >= 6 ? "👹" : "👾"),
+                        isBoss: false,
+                        hitFlash: 0
+                    });
+                }
+            } else {
+                // 10단계 보스전!
+                bossHud.classList.remove('hidden');
+                const bossHp = 2200;
+                enemies.push({
+                    x: WORLD_W / 2,
+                    y: WORLD_H / 2,
+                    radius: 36,
+                    speed: 95,
+                    hp: bossHp,
+                    maxHp: bossHp,
+                    damage: 25,
+                    xpReward: 500,
+                    color: "#991b1b",
+                    emoji: "👿",
+                    isBoss: true,
+                    lastSpecial: 0,
+                    hitFlash: 0
+                });
+                // 보스 부하 몬스터 약간 소환
+                for (let i = 0; i < 4; i++) {
+                    const pos = getRandomEmptyPos(220);
+                    enemies.push({
+                        x: pos.x,
+                        y: pos.y,
+                        radius: 15,
+                        speed: 105,
+                        hp: 180,
+                        maxHp: 180,
+                        damage: 16,
+                        xpReward: 30,
+                        color: "#c026d3",
+                        emoji: "💀",
+                        isBoss: false,
+                        hitFlash: 0
+                    });
+                }
+            }
+
+            showBanner(stage === MAX_STAGE ? "🔥 FINAL STAGE: BOSS!" : `STAGE ${stage}`);
+            updateHUD();
+        }
+
+        function showBanner(text) {
+            bannerText.textContent = text;
+            stageBanner.classList.remove('hidden');
+            setTimeout(() => {
+                stageBanner.classList.add('hidden');
+            }, 1800);
+        }
+
+        function addFloatingText(x, y, text, color = "#ffffff") {
+            floatingTexts.push({ x, y, text, color, life: 0.9, vy: -40 });
+        }
+
+        function spawnParticles(x, y, color, count = 8) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 40 + Math.random() * 120;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 0.35 + Math.random() * 0.25,
+                    color,
+                    size: 2 + Math.random() * 4
+                });
+            }
+        }
+
+        /**
+         * 플레이어 공격
+         */
+        function playerAttack() {
+            if (gameState !== 'PLAYING') return;
+            const now = performance.now();
+            const weapon = WEAPONS[player.weaponIdx];
+            if (now - player.lastAttack < weapon.cooldown) return;
+
+            player.lastAttack = now;
+            player.attackAnim = 0.2;
+
+            // 공격 범위 내 적 탐색 및 데미지
+            let hitAny = false;
+            enemies.forEach(enemy => {
+                const dist = Math.hypot(enemy.x - player.x, enemy.y - player.y);
+                if (dist <= weapon.range + enemy.radius) {
+                    const dmg = Math.floor(weapon.damage * (0.9 + Math.random() * 0.2));
+                    damageEnemy(enemy, dmg, player.x, player.y);
+                    hitAny = true;
+                }
+            });
+
+            if (hitAny) {
+                spawnParticles(player.x + player.facing.x * 28, player.y + player.facing.y * 28, weapon.color, 10);
+            }
+        }
+
+        function damageEnemy(enemy, dmg, srcX, srcY) {
+            enemy.hp -= dmg;
+            enemy.hitFlash = 0.12;
+            addFloatingText(enemy.x, enemy.y - enemy.radius, `-${dmg}`, enemy.isBoss ? "#fde047" : "#fca5a5");
+
+            // 넉백 (보스는 약하게)
+            const angle = Math.atan2(enemy.y - srcY, enemy.x - srcX);
+            const knock = enemy.isBoss ? 3 : 14;
+            const nx = enemy.x + Math.cos(angle) * knock;
+            const ny = enemy.y + Math.sin(angle) * knock;
+            if (!isWall(nx, ny, enemy.radius)) {
+                enemy.x = nx;
+                enemy.y = ny;
+            }
+        }
+
+        /**
+         * 경험치 획득 및 무기 강화
+         */
+        function gainXp(amount) {
+            player.xp += amount;
+            let weapon = WEAPONS[player.weaponIdx];
+            while (player.weaponIdx < WEAPONS.length - 1 && player.xp >= weapon.reqXp) {
+                player.xp -= weapon.reqXp;
+                player.weaponIdx++;
+                weapon = WEAPONS[player.weaponIdx];
+                player.maxHp += 20;
+                player.hp = Math.min(player.maxHp, player.hp + 40);
+                addFloatingText(player.x, player.y - 38, `🎉 무기 진화! [${weapon.name}]`, "#fde047");
+                spawnParticles(player.x, player.y, "#facc15", 22);
+            }
+            updateHUD();
+        }
+
+        /**
+         * HUD 업데이트
+         */
+        function updateHUD() {
+            stageDisplay.textContent = `${stage} / ${MAX_STAGE}`;
+            enemyCountDisplay.textContent = enemies.length;
+
+            const weapon = WEAPONS[player.weaponIdx];
+            weaponIconEl.textContent = weapon.icon;
+            weaponNameEl.textContent = weapon.name;
+            weaponLvEl.textContent = `Lv.${player.weaponIdx + 1}`;
+            const xpPct = player.weaponIdx === WEAPONS.length - 1 ? 100 : Math.min(100, (player.xp / weapon.reqXp) * 100);
+            xpBarEl.style.width = `${xpPct}%`;
+
+            const hpPct = Math.max(0, (player.hp / player.maxHp) * 100);
+            hpBarEl.style.width = `${hpPct}%`;
+            hpTextEl.textContent = `${Math.ceil(player.hp)}/${player.maxHp}`;
+
+            const boss = enemies.find(e => e.isBoss);
+            if (boss) {
+                bossHud.classList.remove('hidden');
+                bossHpBar.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+                bossHpText.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
+            } else if (stage < MAX_STAGE) {
+                bossHud.classList.add('hidden');
+            }
+        }
+
+        /**
+         * 업데이트 루프
+         */
+        function update(dt) {
+            if (gameState !== 'PLAYING') return;
+
+            // 플레이어 이동 입력 처리
+            let dx = 0, dy = 0;
+            if (keys['ArrowUp'] || keys['KeyW']) dy -= 1;
+            if (keys['ArrowDown'] || keys['KeyS']) dy += 1;
+            if (keys['ArrowLeft'] || keys['KeyA']) dx -= 1;
+            if (keys['ArrowRight'] || keys['KeyD']) dx += 1;
+
+            if (joystickActive) {
+                dx = joystickVec.x;
+                dy = joystickVec.y;
+            }
+
+            if (dx !== 0 || dy !== 0) {
+                const len = Math.hypot(dx, dy);
+                dx /= len;
+                dy /= len;
+                player.facing = { x: dx, y: dy };
+
+                const nx = player.x + dx * player.speed * dt;
+                const ny = player.y + dy * player.speed * dt;
+                if (!isWall(nx, player.y, player.radius)) player.x = nx;
+                if (!isWall(player.x, ny, player.radius)) player.y = ny;
+            }
+
+            if (player.attackAnim > 0) player.attackAnim -= dt;
+            if (player.invuln > 0) player.invuln -= dt;
+
+            // 스페이스바 공격 유지
+            if (keys['Space']) playerAttack();
+
+            // 친구 AI 업데이트
+            const now = performance.now();
+            friends.forEach((f, idx) => {
+                if (f.attackAnim > 0) f.attackAnim -= dt;
+
+                // 가장 가까운 적 찾기
+                let target = null;
+                let minDist = Infinity;
+                enemies.forEach(e => {
+                    const d = Math.hypot(e.x - f.x, e.y - f.y);
+                    if (d < minDist) {
+                        minDist = d;
+                        target = e;
+                    }
+                });
+
+                const desiredDist = f.role === 'melee' ? 40 : 180;
+                let moveX = 0, moveY = 0;
+
+                if (target && minDist < 320) {
+                    const angle = Math.atan2(target.y - f.y, target.x - f.x);
+                    f.facing = { x: Math.cos(angle), y: Math.sin(angle) };
+                    if (minDist > desiredDist) {
+                        moveX = Math.cos(angle);
+                        moveY = Math.sin(angle);
+                    }
+                    // 공격
+                    if (f.role === 'melee' && minDist < 55 && now - f.lastAttack > 600) {
+                        f.lastAttack = now;
+                        f.attackAnim = 0.2;
+                        const dmg = 10 + player.weaponIdx * 8;
+                        damageEnemy(target, dmg, f.x, f.y);
+                        spawnParticles(target.x, target.y, f.color, 5);
+                    } else if (f.role === 'ranged' && minDist < 280 && now - f.lastAttack > 750) {
+                        f.lastAttack = now;
+                        f.attackAnim = 0.15;
+                        projectiles.push({
+                            x: f.x, y: f.y,
+                            vx: Math.cos(angle) * 340,
+                            vy: Math.sin(angle) * 340,
+                            damage: 9 + player.weaponIdx * 7,
+                            color: "#34d399",
+                            fromPlayer: true,
+                            radius: 5
+                        });
+                    }
+                } else {
+                    // 적이 멀면 플레이어 따라다니기
+                    const distToP = Math.hypot(player.x - f.x, player.y - f.y);
+                    if (distToP > 55 + idx * 20) {
+                        const angle = Math.atan2(player.y - f.y, player.x - f.x);
+                        moveX = Math.cos(angle);
+                        moveY = Math.sin(angle);
+                    }
+                }
+
+                const fnx = f.x + moveX * f.speed * dt;
+                const fny = f.y + moveY * f.speed * dt;
+                if (!isWall(fnx, f.y, f.radius)) f.x = fnx;
+                if (!isWall(f.x, fny, f.radius)) f.y = fny;
+            });
+
+            // 투사체 업데이트
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const p = projectiles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+
+                if (isWall(p.x, p.y, 3)) {
+                    spawnParticles(p.x, p.y, p.color, 4);
+                    projectiles.splice(i, 1);
+                    continue;
+                }
+
+                if (p.fromPlayer) {
+                    let hit = false;
+                    for (let e of enemies) {
+                        if (Math.hypot(e.x - p.x, e.y - p.y) < e.radius + p.radius) {
+                            damageEnemy(e, p.damage, p.x, p.y);
+                            spawnParticles(p.x, p.y, p.color, 5);
+                            hit = true;
+                            break;
+                        }
+                    }
+                    if (hit) projectiles.splice(i, 1);
+                } else {
+                    // 보스 공격 투사체
+                    if (Math.hypot(player.x - p.x, player.y - p.y) < player.radius + p.radius) {
+                        if (player.invuln <= 0) {
+                            player.hp -= p.damage;
+                            player.invuln = 0.6;
+                            addFloatingText(player.x, player.y - 20, `-${p.damage}`, "#ef4444");
+                            spawnParticles(player.x, player.y, "#ef4444", 10);
+                        }
+                        projectiles.splice(i, 1);
+                    }
+                }
+            }
+
+            // 적 AI 및 사망 처리
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const e = enemies[i];
+                if (e.hitFlash > 0) e.hitFlash -= dt;
+
+                if (e.hp <= 0) {
+                    spawnParticles(e.x, e.y, e.color, e.isBoss ? 40 : 12);
+                    gainXp(e.xpReward);
+                    enemies.splice(i, 1);
+                    continue;
+                }
+
+                // 플레이어 추적
+                const angle = Math.atan2(player.y - e.y, player.x - e.x);
+                const nx = e.x + Math.cos(angle) * e.speed * dt;
+                const ny = e.y + Math.sin(angle) * e.speed * dt;
+                if (!isWall(nx, e.y, e.radius * 0.8)) e.x = nx;
+                if (!isWall(e.x, ny, e.radius * 0.8)) e.y = ny;
+
+                // 보스 특수 패턴 (원형 탄막)
+                if (e.isBoss && now - e.lastSpecial > 2200) {
+                    e.lastSpecial = now;
+                    const shots = 8;
+                    for (let s = 0; s < shots; s++) {
+                        const a = (Math.PI * 2 / shots) * s + now * 0.001;
+                        projectiles.push({
+                            x: e.x, y: e.y,
+                            vx: Math.cos(a) * 190,
+                            vy: Math.sin(a) * 190,
+                            damage: 18,
+                            color: "#f43f5e",
+                            fromPlayer: false,
+                            radius: 7
+                        });
+                    }
+                }
+
+                // 플레이어 피격
+                const distToP = Math.hypot(player.x - e.x, player.y - e.y);
+                if (distToP < player.radius + e.radius && player.invuln <= 0) {
+                    player.hp -= e.damage;
+                    player.invuln = 0.7;
+                    addFloatingText(player.x, player.y - 20, `-${e.damage}`, "#ef4444");
+                    spawnParticles(player.x, player.y, "#ef4444", 10);
+                }
+            }
+
+            // 파티클 & 플로팅 텍스트 업데이트
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) particles.splice(i, 1);
+            }
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            // 게임오버 체크
+            if (player.hp <= 0) {
+                player.hp = 0;
+                gameState = 'GAMEOVER';
+                showModal("💀", "쓰러졌습니다...", `스테이지 ${stage}에서 멈췄습니다. 무기를 더 강화해 다시 도전해보세요!`, "다시 도전하기");
+            }
+
+            // 스테이지 클리어 체크
+            if (enemies.length === 0 && gameState === 'PLAYING') {
+                if (stage < MAX_STAGE) {
+                    setupStage(stage + 1);
+                } else {
+                    gameState = 'VICTORY';
+                    showModal("🏆", "미로 던전 완벽 클리어!", "친구들과 함께 강력한 무기로 10단계 보스를 물리쳤습니다! 진정한 영웅입니다!", "처음부터 다시 하기");
+                }
+            }
+
+            updateHUD();
+        }
+
+        function showModal(icon, title, desc, btnText) {
+            modalIcon.textContent = icon;
+            modalTitle.textContent = title;
+            modalDesc.innerHTML = desc;
+            startBtn.textContent = btnText;
+            overlayModal.classList.remove('hidden');
+        }
+
+        /**
+         * 렌더링 루프
+         */
+        function draw() {
+            // 배경 바닥
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+            // 미로 벽 & 바닥 타일 그리기
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const x = c * TILE_SIZE;
+                    const y = r * TILE_SIZE;
+                    if (maze[r][c] === 1) {
+                        // 입체감 있는 던전 벽
+                        ctx.fillStyle = "#334155";
+                        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+                        ctx.fillStyle = "#475569";
+                        ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 8);
+                        ctx.strokeStyle = "#0f172a";
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(x, y, TILE_SIZE, TILE_SIZE);
+                    } else {
+                        // 바닥 격자 무늬
+                        ctx.strokeStyle = "rgba(255,255,255,0.03)";
+                        ctx.strokeRect(x, y, TILE_SIZE, TILE_SIZE);
+                    }
+                }
+            }
+
+            // 플레이어 공격 이펙트
+            if (player && player.attackAnim > 0) {
+                const weapon = WEAPONS[player.weaponIdx];
+                ctx.save();
+                ctx.translate(player.x, player.y);
+                ctx.beginPath();
+                ctx.arc(0, 0, weapon.range, 0, Math.PI * 2);
+                ctx.fillStyle = weapon.color + "33";
+                ctx.fill();
+                ctx.strokeStyle = weapon.color;
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 동료 그리기
+            friends.forEach(f => {
+                ctx.save();
+                ctx.fillStyle = f.color;
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // 동료 이름표
+                ctx.fillStyle = "#e2e8f0";
+                ctx.font = "bold 11px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText(f.name, f.x, f.y - f.radius - 6);
+                ctx.font = "13px sans-serif";
+                ctx.fillText(f.role === 'melee' ? "🛡️" : "🏹", f.x, f.y + 5);
+                ctx.restore();
+            });
+
+            // 플레이어 그리기
+            if (player) {
+                ctx.save();
+                if (player.invuln > 0 && Math.floor(performance.now() / 80) % 2 === 0) {
+                    ctx.globalAlpha = 0.5;
+                }
+                ctx.fillStyle = "#facc15";
+                ctx.beginPath();
+                ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // 플레이어 무기 표시
+                const weapon = WEAPONS[player.weaponIdx];
+                ctx.font = "18px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText(weapon.icon, player.x + player.facing.x * 16, player.y + player.facing.y * 16 + 6);
+
+                ctx.fillStyle = "#fef08a";
+                ctx.font = "bold 11px sans-serif";
+                ctx.fillText("나", player.x, player.y - player.radius - 6);
+                ctx.restore();
+            }
+
+            // 적 그리기
+            enemies.forEach(e => {
+                ctx.save();
+                ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : e.color;
+                ctx.beginPath();
+                ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = e.isBoss ? "#facc15" : "#0f172a";
+                ctx.lineWidth = e.isBoss ? 4 : 2;
+                ctx.stroke();
+
+                // 이모지
+                ctx.font = e.isBoss ? "42px sans-serif" : "20px sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(e.emoji, e.x, e.y + 2);
+
+                // 일반 몬스터 체력바
+                if (!e.isBoss && e.hp < e.maxHp) {
+                    const bw = 30;
+                    ctx.fillStyle = "#0f172a";
+                    ctx.fillRect(e.x - bw / 2, e.y - e.radius - 10, bw, 5);
+                    ctx.fillStyle = "#ef4444";
+                    ctx.fillRect(e.x - bw / 2, e.y - e.radius - 10, bw * Math.max(0, e.hp / e.maxHp), 5);
+                }
+                ctx.restore();
+            });
+
+            // 투사체
+            projectiles.forEach(p => {
+                ctx.save();
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 10;
+                ctx.restore();
+            });
+
+            // 파티클
+            particles.forEach(pt => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, pt.life * 2);
+                ctx.fillStyle = pt.color;
+                ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+                ctx.restore();
+            });
+
+            // 플로팅 텍스트
+            floatingTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.life);
+                ctx.fillStyle = ft.color;
+                ctx.font = "bold 14px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+        }
+
+        function gameLoop(timestamp) {
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0);
+            lastTime = timestamp;
+            update(dt);
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 이벤트 리스너
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+                e.preventDefault();
+            }
+        });
+        window.addEventListener('keyup', e => {
+            keys[e.code] = false;
+        });
+
+        canvas.addEventListener('mousedown', () => playerAttack());
+
+        // 모바일 터치 조이스틱 로직
+        const joyZone = document.getElementById('joystick-zone');
+        const joyKnob = document.getElementById('joystick-knob');
+        let joyCenter = { x: 0, y: 0 };
+
+        function handleJoyStart(e) {
+            e.preventDefault();
+            joystickActive = true;
+            const rect = joyZone.getBoundingClientRect();
+            joyCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+            handleJoyMove(e);
+        }
+        function handleJoyMove(e) {
+            if (!joystickActive) return;
+            const touch = e.touches ? e.touches[0] : e;
+            const dx = touch.clientX - joyCenter.x;
+            const dy = touch.clientY - joyCenter.y;
+            const maxDist = 35;
+            const dist = Math.min(maxDist, Math.hypot(dx, dy));
+            const angle = Math.atan2(dy, dx);
+
+            const kx = Math.cos(angle) * dist;
+            const ky = Math.sin(angle) * dist;
+            joyKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+            joystickVec = { x: kx / maxDist, y: ky / maxDist };
+        }
+        function handleJoyEnd() {
+            joystickActive = false;
+            joyKnob.style.transform = `translate(0px, 0px)`;
+            joystickVec = { x: 0, y: 0 };
+        }
+
+        joyZone.addEventListener('touchstart', handleJoyStart, { passive: false });
+        joyZone.addEventListener('touchmove', handleJoyMove, { passive: false });
+        joyZone.addEventListener('touchend', handleJoyEnd);
+
+        document.getElementById('mobile-attack-btn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            playerAttack();
+        });
+
+        startBtn.addEventListener('click', () => {
+            overlayModal.classList.add('hidden');
+            initGame();
+            gameState = 'PLAYING';
+        });
+
+        restartBtn.addEventListener('click', () => {
+            initGame();
+            gameState = 'PLAYING';
+            overlayModal.classList.add('hidden');
+        });
+
+        // 게임 루프 시작
+        window.onload = function () {
+            initGame();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

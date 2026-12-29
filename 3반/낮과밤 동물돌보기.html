@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>낮과 밤: 동물 돌보기 & 생존</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap');
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            background-color: #0f172a;
+            transition: background-color 0.8s ease;
+        }
+
+        canvas {
+            display: block;
+            border-radius: 16px;
+            box-shadow: 0 10px 35px rgba(0, 0, 0, 0.5);
+        }
+
+        .glass-card {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .day-card {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(15, 23, 42, 0.1);
+            color: #0f172a;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #f59e0b, #ea580c);
+            box-shadow: 0 4px 15px rgba(234, 88, 12, 0.4);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .btn-primary:active { transform: scale(0.95); }
+
+        .btn-action {
+            transition: transform 0.1s ease;
+        }
+        .btn-action:active { transform: scale(0.9); }
+
+        /* 모바일 조이스틱 */
+        #joystick-zone {
+            width: 110px;
+            height: 110px;
+            background: rgba(255, 255, 255, 0.18);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            border-radius: 50%;
+            position: relative;
+        }
+        #joystick-knob {
+            width: 44px;
+            height: 44px;
+            background: rgba(255, 255, 255, 0.85);
+            border-radius: 50%;
+            position: absolute;
+            top: 33px;
+            left: 33px;
+            pointer-events: none;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen w-full p-2 sm:p-4">
+
+    <!-- 상단 HUD -->
+    <div id="top-hud" class="w-full max-w-5xl flex flex-wrap justify-between items-center gap-2 mb-2 z-10">
+        <!-- 낮/밤 & 타이머 -->
+        <div id="timer-card" class="glass-card text-white px-4 py-2 rounded-2xl flex items-center gap-3 shadow-lg">
+            <span id="phase-icon" class="text-2xl">☀️</span>
+            <div>
+                <div id="phase-label" class="text-[11px] font-bold opacity-80 leading-none">아침 (돌봄 시간)</div>
+                <div id="timer-text" class="text-xl font-black tracking-wider font-mono">03:30</div>
+            </div>
+        </div>
+
+        <!-- 점수 / 돌봄 현황 -->
+        <div id="score-card" class="glass-card text-white px-4 py-2 rounded-2xl flex items-center gap-4 shadow-lg text-sm font-bold">
+            <div>🐾 돌본 동물: <span id="care-count" class="text-amber-400">0</span></div>
+            <div class="hidden sm:block h-4 w-px bg-current opacity-20"></div>
+            <div id="map-badge" class="hidden sm:block text-cyan-300">맵: 들판</div>
+        </div>
+
+        <!-- 4명 플레이어 하트 상태 -->
+        <div id="party-hud" class="glass-card text-white px-3 py-1.5 rounded-2xl flex items-center gap-2 sm:gap-3 shadow-lg overflow-x-auto max-w-full">
+            <!-- JS로 4명 렌더링 -->
+        </div>
+    </div>
+
+    <!-- 게임 캔버스 컨테이너 -->
+    <div id="canvas-container" class="relative w-full max-w-5xl aspect-[16/10] sm:aspect-[16/9] flex items-center justify-center">
+        <canvas id="gameCanvas" class="w-full h-full"></canvas>
+
+        <!-- 상호작용 안내 배너 -->
+        <div id="prompt-pill" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 bg-slate-900/85 text-white px-4 py-2 rounded-full text-xs sm:text-sm font-bold shadow-xl border border-white/20 pointer-events-none whitespace-nowrap">
+            [E / 스페이스] 상호작용
+        </div>
+
+        <!-- 밤 맵 선택 모달 (미로 vs 병원) -->
+        <div id="map-select-modal" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md rounded-2xl flex flex-col items-center justify-center p-6 text-center z-30">
+            <div class="text-5xl mb-2">🌙</div>
+            <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">밤이 되었습니다!</h2>
+            <p class="text-slate-300 text-sm sm:text-base mb-6">
+                동물들이 거대하고 무서워졌어요!<br>
+                친구들과 함께 숨어 다닐 <span class="text-amber-300 font-bold">밤의 맵</span>을 선택하세요. (제한시간 3분 30초)
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-md">
+                <button onclick="startNightPhase('maze')" class="bg-emerald-900/80 hover:bg-emerald-800 border-2 border-emerald-400 p-5 rounded-2xl text-white transition cursor-pointer flex flex-col items-center gap-2">
+                    <span class="text-4xl">🌿</span>
+                    <span class="text-xl font-black">어두운 미로</span>
+                    <span class="text-xs text-emerald-200">복잡한 풀숲 벽 사이를 피해 도망치세요!</span>
+                </button>
+                <button onclick="startNightPhase('hospital')" class="bg-sky-900/80 hover:bg-sky-800 border-2 border-sky-400 p-5 rounded-2xl text-white transition cursor-pointer flex flex-col items-center gap-2">
+                    <span class="text-4xl">🏥</span>
+                    <span class="text-xl font-black">버려진 병원</span>
+                    <span class="text-xs text-sky-200">병실과 복도를 활용해 거대 동물을 따돌리세요!</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 시작 / 결과 모달 -->
+        <div id="overlay-modal" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center p-6 text-center z-20">
+            <div id="modal-icon" class="text-6xl mb-3">☀️🌙</div>
+            <h1 id="modal-title" class="text-3xl sm:text-4xl font-black text-white mb-2">낮과 밤: 동물 돌보기 & 생존</h1>
+            <p id="modal-desc" class="text-slate-300 text-sm sm:text-base max-w-lg mb-5 leading-relaxed">
+                <strong class="text-amber-300">아침 (3분 30초):</strong> 작은 동물들을 찾아 <b>먹이(F)</b>와 <b>놀아주기(E)</b>로 돌봐주세요!<br>
+                <strong class="text-indigo-300">밤 (3분 30초):</strong> 거대해진 동물들을 피해 <b>미로</b> 또는 <b>병원</b>에서 살아남으세요.<br>
+                <strong class="text-rose-400">4인 협동:</strong> 목숨 하트는 3개! 다친 친구에게 다가가 <b>[H / 스페이스]</b>로 하트를 채워줄 수 있어요.
+            </p>
+            <div class="flex flex-wrap gap-2 justify-center mb-6 text-xs text-slate-300">
+                <span class="bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700">이동: 방향키 / WASD</span>
+                <span class="bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700">먹이주기: F</span>
+                <span class="bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700">놀아주기 / 치료: E / 스페이스</span>
+            </div>
+            <button id="start-btn" class="btn-primary px-8 py-3.5 rounded-full text-lg font-black text-white cursor-pointer">
+                게임 시작하기
+            </button>
+        </div>
+    </div>
+
+    <!-- 하단 액션 버튼 (PC/모바일 공용) -->
+    <div class="w-full max-w-5xl flex justify-between items-center mt-3 px-2 z-10">
+        <!-- 모바일 조이스틱 -->
+        <div class="sm:hidden">
+            <div id="joystick-zone"><div id="joystick-knob"></div></div>
+        </div>
+
+        <!-- PC용 팁 -->
+        <div class="hidden sm:flex items-center gap-3 text-xs text-slate-300">
+            <span class="bg-slate-800/80 px-2.5 py-1 rounded-lg">플레이어 4명: <b>나(노랑)</b>, 민수(파랑), 지영(초록), 현우(보라)</span>
+            <span>•</span>
+            <span>하트가 깎인 친구 근처에서 <b>치료 버튼</b>을 누르면 하트를 채워줍니다!</span>
+        </div>
+
+        <!-- 액션 버튼들 -->
+        <div class="flex gap-2">
+            <button id="btn-feed" class="btn-action bg-amber-500 hover:bg-amber-400 text-white font-bold px-3.5 py-2.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm shadow-lg">
+                🍖 먹이 (F)
+            </button>
+            <button id="btn-play" class="btn-action bg-emerald-500 hover:bg-emerald-400 text-white font-bold px-3.5 py-2.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm shadow-lg">
+                🎾 놀기/치료 (E)
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI 요소
+        const timerCard = document.getElementById('timer-card');
+        const scoreCard = document.getElementById('score-card');
+        const partyHud = document.getElementById('party-hud');
+        const phaseIcon = document.getElementById('phase-icon');
+        const phaseLabel = document.getElementById('phase-label');
+        const timerText = document.getElementById('timer-text');
+        const careCountEl = document.getElementById('care-count');
+        const mapBadge = document.getElementById('map-badge');
+        const promptPill = document.getElementById('prompt-pill');
+        const mapSelectModal = document.getElementById('map-select-modal');
+        const overlayModal = document.getElementById('overlay-modal');
+        const modalIcon = document.getElementById('modal-icon');
+        const modalTitle = document.getElementById('modal-title');
+        const modalDesc = document.getElementById('modal-desc');
+        const startBtn = document.getElementById('start-btn');
+
+        // 월드 크기
+        const TILE = 48;
+        const COLS = 21;
+        const ROWS = 13;
+        const WORLD_W = COLS * TILE;
+        const WORLD_H = ROWS * TILE;
+        canvas.width = WORLD_W;
+        canvas.height = WORLD_H;
+
+        // 시간 설정 (3분 30초 = 210초)
+        const PHASE_DURATION = 210;
+
+        // 게임 상태
+        let state = 'START'; // START, DAY, MAP_SELECT, NIGHT, GAMEOVER, VICTORY
+        let currentMap = 'field'; // field, maze, hospital
+        let timeLeft = PHASE_DURATION;
+        let totalCared = 0;
+        let grid = []; // 0: 길, 1: 벽
+        let players = []; // 4명 (index 0: 사용자)
+        let smallAnimals = [];
+        let bigAnimals = [];
+        let floatingTexts = [];
+        let keys = {};
+        let lastTime = 0;
+
+        // 모바일 조이스틱
+        let joyActive = false;
+        let joyVec = { x: 0, y: 0 };
+
+        const PLAYER_META = [
+            { name: "나", color: "#facc15", stroke: "#fef08a", isUser: true },
+            { name: "민수", color: "#3b82f6", stroke: "#93c5fd", isUser: false },
+            { name: "지영", color: "#10b981", stroke: "#6ee7b7", isUser: false },
+            { name: "현우", color: "#a855f7", stroke: "#d8b4fe", isUser: false }
+        ];
+
+        const ANIMAL_EMOJIS = ["🐰", "🐶", "🐱", "🐥", "🐹", "🦊"];
+        const NIGHT_EMOJIS = ["🐻", "🐺", "🐗", "🦁", "🦖"];
+
+        // 맵 생성 함수들
+        function buildFieldMap() {
+            currentMap = 'field';
+            grid = Array.from({ length: ROWS }, (_, r) =>
+                Array.from({ length: COLS }, (_, c) => (r === 0 || c === 0 || r === ROWS - 1 || c === COLS - 1) ? 1 : 0)
+            );
+            // 아기자기한 나무/바위 장애물 몇 개 배치
+            const props = [[3,5],[3,15],[9,5],[9,15],[6,10]];
+            props.forEach(([r, c]) => { grid[r][c] = 1; });
+        }
+
+        function buildMazeMap() {
+            currentMap = 'maze';
+            grid = Array.from({ length: ROWS }, () => Array(COLS).fill(1));
+            function carve(r, c) {
+                const dirs = [[0,-2],[0,2],[-2,0],[2,0]].sort(() => Math.random() - 0.5);
+                for (let [dr, dc] of dirs) {
+                    const nr = r + dr, nc = c + dc;
+                    if (nr > 0 && nr < ROWS - 1 && nc > 0 && nc < COLS - 1 && grid[nr][nc] === 1) {
+                        grid[r + dr / 2][c + dc / 2] = 0;
+                        grid[nr][nc] = 0;
+                        carve(nr, nc);
+                    }
+                }
+            }
+            grid[1][1] = 0;
+            carve(1, 1);
+            // 순환로 추가 (갇힘 방지)
+            for (let i = 0; i < 16; i++) {
+                const r = 1 + Math.floor(Math.random() * (ROWS - 2));
+                const c = 1 + Math.floor(Math.random() * (COLS - 2));
+                grid[r][c] = 0;
+            }
+            // 중앙 공간
+            for (let r = 5; r <= 7; r++) for (let c = 9; c <= 11; c++) grid[r][c] = 0;
+        }
+
+        function buildHospitalMap() {
+            currentMap = 'hospital';
+            grid = Array.from({ length: ROWS }, (_, r) =>
+                Array.from({ length: COLS }, (_, c) => (r === 0 || c === 0 || r === ROWS - 1 || c === COLS - 1) ? 1 : 0)
+            );
+            // 병원 복도와 병실 벽 구조
+            for (let c = 2; c <= COLS - 3; c++) {
+                if (c !== 4 && c !== 10 && c !== 16) {
+                    grid[4][c] = 1;
+                    grid[8][c] = 1;
+                }
+            }
+            for (let r = 1; r <= ROWS - 2; r++) {
+                if (r !== 2 && r !== 6 && r !== 10) {
+                    grid[r][7] = 1;
+                    grid[r][13] = 1;
+                }
+            }
+            // 로비 기둥
+            grid[6][10] = 1;
+        }
+
+        function isWall(x, y, rad = 12) {
+            const pts = [[x-rad, y-rad], [x+rad, y-rad], [x-rad, y+rad], [x+rad, y+rad]];
+            for (let [px, py] of pts) {
+                const c = Math.floor(px / TILE), r = Math.floor(py / TILE);
+                if (r < 0 || r >= ROWS || c < 0 || c >= COLS || grid[r][c] === 1) return true;
+            }
+            return false;
+        }
+
+        function getEmptySpot(minDistFromCenter = 0) {
+            for (let i = 0; i < 120; i++) {
+                const c = 1 + Math.floor(Math.random() * (COLS - 2));
+                const r = 1 + Math.floor(Math.random() * (ROWS - 2));
+                if (grid[r][c] === 0) {
+                    const x = c * TILE + TILE / 2;
+                    const y = r * TILE + TILE / 2;
+                    if (Math.hypot(x - WORLD_W / 2, y - WORLD_H / 2) >= minDistFromCenter) {
+                        return { x, y };
+                    }
+                }
+            }
+            return { x: TILE * 1.5, y: TILE * 1.5 };
+        }
+
+        function initGame() {
+            totalCared = 0;
+            floatingTexts = [];
+            players = PLAYER_META.map((meta, idx) => ({
+                ...meta,
+                x: TILE * (2 + (idx % 2) * 1.2),
+                y: TILE * (2 + Math.floor(idx / 2) * 1.2),
+                radius: 14,
+                speed: 205,
+                hp: 3,
+                maxHp: 3,
+                invuln: 0,
+                healCooldown: 0
+            }));
+            startDayPhase();
+        }
+
+        function startDayPhase() {
+            state = 'DAY';
+            timeLeft = PHASE_DURATION;
+            buildFieldMap();
+            document.body.style.backgroundColor = '#bae6fd';
+            timerCard.className = 'day-card px-4 py-2 rounded-2xl flex items-center gap-3 shadow-lg';
+            scoreCard.className = 'day-card px-4 py-2 rounded-2xl flex items-center gap-4 shadow-lg text-sm font-bold';
+            partyHud.className = 'day-card px-3 py-1.5 rounded-2xl flex items-center gap-2 sm:gap-3 shadow-lg overflow-x-auto max-w-full';
+            phaseIcon.textContent = '☀️';
+            phaseLabel.textContent = '아침 (돌봄 시간)';
+            mapBadge.textContent = '맵: 햇살 들판';
+
+            // 작은 동물들 생성
+            smallAnimals = [];
+            for (let i = 0; i < 8; i++) spawnSmallAnimal();
+            bigAnimals = [];
+            updateHUD();
+        }
+
+        function spawnSmallAnimal() {
+            const pos = getEmptySpot(60);
+            smallAnimals.push({
+                x: pos.x,
+                y: pos.y,
+                emoji: ANIMAL_EMOJIS[Math.floor(Math.random() * ANIMAL_EMOJIS.length)],
+                fed: false,
+                played: false,
+                vx: (Math.random() - 0.5) * 40,
+                vy: (Math.random() - 0.5) * 40,
+                timer: Math.random() * 2
+            });
+        }
+
+        function startNightPhase(mapChoice) {
+            mapSelectModal.classList.add('hidden');
+            state = 'NIGHT';
+            timeLeft = PHASE_DURATION;
+            if (mapChoice === 'maze') {
+                buildMazeMap();
+                mapBadge.textContent = '맵: 어두운 미로';
+            } else {
+                buildHospitalMap();
+                mapBadge.textContent = '맵: 버려진 병원';
+            }
+
+            document.body.style.backgroundColor = '#0f172a';
+            timerCard.className = 'glass-card text-white px-4 py-2 rounded-2xl flex items-center gap-3 shadow-lg';
+            scoreCard.className = 'glass-card text-white px-4 py-2 rounded-2xl flex items-center gap-4 shadow-lg text-sm font-bold';
+            partyHud.className = 'glass-card text-white px-3 py-1.5 rounded-2xl flex items-center gap-2 sm:gap-3 shadow-lg overflow-x-auto max-w-full';
+            phaseIcon.textContent = '🌙';
+            phaseLabel.textContent = '밤 (생존 시간)';
+
+            // 플레이어 4명 재배치 (왼쪽 위 구역)
+            players.forEach((p, idx) => {
+                const pos = getEmptySpot(0);
+                p.x = idx === 0 ? TILE * 1.5 : pos.x;
+                p.y = idx === 0 ? TILE * 1.5 : pos.y;
+                p.invuln = 1.5;
+            });
+
+            // 거대해진 밤 동물들 생성
+            bigAnimals = [];
+            for (let i = 0; i < 4; i++) {
+                const pos = getEmptySpot(220);
+                bigAnimals.push({
+                    x: pos.x,
+                    y: pos.y,
+                    radius: 26,
+                    speed: 105 + i * 8,
+                    emoji: NIGHT_EMOJIS[i % NIGHT_EMOJIS.length]
+                });
+            }
+            addFloat(players[0].x, players[0].y - 30, "밤 동물들을 피해 살아남으세요!", "#f43f5e");
+            updateHUD();
+        }
+
+        function addFloat(x, y, text, color = "#fff") {
+            floatingTexts.push({ x, y, text, color, life: 1.1 });
+        }
+
+        function formatTime(sec) {
+            const s = Math.max(0, Math.ceil(sec));
+            const m = String(Math.floor(s / 60)).padStart(2, '0');
+            const r = String(s % 60).padStart(2, '0');
+            return `${m}:${r}`;
+        }
+
+        function updateHUD() {
+            timerText.textContent = formatTime(timeLeft);
+            careCountEl.textContent = totalCared;
+
+            // 4명 플레이어 하트 렌더링
+            partyHud.innerHTML = players.map(p => {
+                const hearts = '❤️'.repeat(p.hp) + '🖤'.repeat(Math.max(0, p.maxHp - p.hp));
+                return `
+                    <div class="flex flex-col items-center min-w-[54px] text-[11px] leading-tight">
+                        <span class="font-bold flex items-center gap-1">
+                            <span class="inline-block w-2 h-2 rounded-full" style="background:${p.color}"></span>
+                            ${p.name}
+                        </span>
+                        <span class="text-[10px] tracking-tighter">${hearts}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 상호작용: 먹이주기
+        function doFeed() {
+            if (state !== 'DAY') return;
+            const user = players[0];
+            let done = false;
+            smallAnimals.forEach(a => {
+                if (!a.fed && Math.hypot(a.x - user.x, a.y - user.y) < 60) {
+                    a.fed = true;
+                    addFloat(a.x, a.y - 20, "🍖 냠냠!", "#f59e0b");
+                    checkAnimalComplete(a);
+                    done = true;
+                }
+            });
+            if (!done) addFloat(user.x, user.y - 24, "근처에 배고픈 동물이 없어요", "#64748b");
+        }
+
+        // 상호작용: 놀아주기(아침) / 친구 하트 치료(밤&낮)
+        function doPlayOrHeal() {
+            const user = players[0];
+
+            // 1. 먼저 다친 친구가 가까이 있으면 하트 채워주기
+            let healed = false;
+            players.forEach(p => {
+                if (!p.isUser && p.hp > 0 && p.hp < p.maxHp && Math.hypot(p.x - user.x, p.y - user.y) < 65) {
+                    p.hp = Math.min(p.maxHp, p.hp + 1);
+                    addFloat(p.x, p.y - 24, "💖 하트 +1!", "#f43f5e");
+                    healed = true;
+                } else if (!p.isUser && p.hp === 0 && Math.hypot(p.x - user.x, p.y - user.y) < 65) {
+                    p.hp = 1;
+                    addFloat(p.x, p.y - 24, "💖 친구 부활!", "#f43f5e");
+                    healed = true;
+                }
+            });
+            if (healed) {
+                updateHUD();
+                return;
+            }
+
+            // 2. 아침이면 동물과 놀아주기
+            if (state === 'DAY') {
+                let played = false;
+                smallAnimals.forEach(a => {
+                    if (!a.played && Math.hypot(a.x - user.x, a.y - user.y) < 60) {
+                        a.played = true;
+                        addFloat(a.x, a.y - 20, "🎾 신난다!", "#10b981");
+                        checkAnimalComplete(a);
+                        played = true;
+                    }
+                });
+                if (!played) addFloat(user.x, user.y - 24, "동물이나 다친 친구 가까이 가세요", "#64748b");
+            }
+        }
+
+        function checkAnimalComplete(a) {
+            if (a.fed && a.played) {
+                totalCared++;
+                addFloat(a.x, a.y - 36, "✨ 행복 +1!", "#eab308");
+                const pos = getEmptySpot(80);
+                a.x = pos.x; a.y = pos.y;
+                a.fed = false; a.played = false;
+                a.emoji = ANIMAL_EMOJIS[Math.floor(Math.random() * ANIMAL_EMOJIS.length)];
+                updateHUD();
+            }
+        }
+
+        function update(dt) {
+            if (state !== 'DAY' && state !== 'NIGHT') return;
+
+            // 타이머 감소
+            timeLeft -= dt;
+            if (timeLeft <= 0) {
+                timeLeft = 0;
+                if (state === 'DAY') {
+                    state = 'MAP_SELECT';
+                    mapSelectModal.classList.remove('hidden');
+                    return;
+                } else if (state === 'NIGHT') {
+                    state = 'VICTORY';
+                    showModal("🌅", "무사히 아침이 밝았습니다!", `친구들과 함께 밤을 버텨냈어요!<br>아침에 돌본 동물: <b>${totalCared}마리</b>`, "다시 시작하기");
+                    return;
+                }
+            }
+
+            // 플레이어 이동
+            const user = players[0];
+            if (user.hp > 0) {
+                let dx = 0, dy = 0;
+                if (keys['ArrowUp'] || keys['KeyW']) dy -= 1;
+                if (keys['ArrowDown'] || keys['KeyS']) dy += 1;
+                if (keys['ArrowLeft'] || keys['KeyA']) dx -= 1;
+                if (keys['ArrowRight'] || keys['KeyD']) dx += 1;
+                if (joyActive) { dx = joyVec.x; dy = joyVec.y; }
+
+                if (dx !== 0 || dy !== 0) {
+                    const len = Math.hypot(dx, dy);
+                    const nx = user.x + (dx / len) * user.speed * dt;
+                    const ny = user.y + (dy / len) * user.speed * dt;
+                    if (!isWall(nx, user.y, user.radius)) user.x = nx;
+                    if (!isWall(user.x, ny, user.radius)) user.y = ny;
+                }
+            }
+
+            // 친구 AI 3명 움직임
+            players.forEach(p => {
+                if (p.invuln > 0) p.invuln -= dt;
+                if (p.healCooldown > 0) p.healCooldown -= dt;
+                if (p.isUser || p.hp <= 0) return;
+
+                let mx = 0, my = 0;
+                if (state === 'DAY') {
+                    // 아침: 가장 가까운 동물이나 플레이어 따라가기
+                    const distU = Math.hypot(user.x - p.x, user.y - p.y);
+                    if (distU > 90) {
+                        const a = Math.atan2(user.y - p.y, user.x - p.x);
+                        mx = Math.cos(a); my = Math.sin(a);
+                    }
+                } else {
+                    // 밤: 가장 가까운 거대 동물에게서 도망치기
+                    let nearest = null, minD = Infinity;
+                    bigAnimals.forEach(b => {
+                        const d = Math.hypot(b.x - p.x, b.y - p.y);
+                        if (d < minD) { minD = d; nearest = b; }
+                    });
+                    if (nearest && minD < 180) {
+                        const a = Math.atan2(p.y - nearest.y, p.x - nearest.x);
+                        mx = Math.cos(a); my = Math.sin(a);
+                    } else if (user.hp > 0 && Math.hypot(user.x - p.x, user.y - p.y) > 100) {
+                        const a = Math.atan2(user.y - p.y, user.x - p.x);
+                        mx = Math.cos(a); my = Math.sin(a);
+                    }
+                    // AI가 다친 플레이어 근처면 하트 채워주기
+                    if (user.hp > 0 && user.hp < user.maxHp && Math.hypot(user.x - p.x, user.y - p.y) < 50 && p.healCooldown <= 0) {
+                        user.hp = Math.min(user.maxHp, user.hp + 1);
+                        p.healCooldown = 8;
+                        addFloat(user.x, user.y - 26, `💖 ${p.name}가 치료해줌!`, "#f43f5e");
+                    }
+                }
+
+                const nx = p.x + mx * (p.speed * 0.78) * dt;
+                const ny = p.y + my * (p.speed * 0.78) * dt;
+                if (!isWall(nx, p.y, p.radius)) p.x = nx;
+                if (!isWall(p.x, ny, p.radius)) p.y = ny;
+            });
+
+            // 아침: 작은 동물 배회
+            if (state === 'DAY') {
+                smallAnimals.forEach(a => {
+                    a.timer -= dt;
+                    if (a.timer <= 0) {
+                        a.timer = 1.5 + Math.random() * 2;
+                        a.vx = (Math.random() - 0.5) * 50;
+                        a.vy = (Math.random() - 0.5) * 50;
+                    }
+                    const nx = a.x + a.vx * dt;
+                    const ny = a.y + a.vy * dt;
+                    if (!isWall(nx, a.y, 12)) a.x = nx; else a.vx *= -1;
+                    if (!isWall(a.x, ny, 12)) a.y = ny; else a.vy *= -1;
+                });
+            }
+
+            // 밤: 거대 동물 추적 및 충돌
+            if (state === 'NIGHT') {
+                bigAnimals.forEach(b => {
+                    let target = null, minD = Infinity;
+                    players.forEach(p => {
+                        if (p.hp <= 0) return;
+                        const d = Math.hypot(p.x - b.x, p.y - b.y);
+                        if (d < minD) { minD = d; target = p; }
+                    });
+                    if (target) {
+                        const a = Math.atan2(target.y - b.y, target.x - b.x);
+                        const nx = b.x + Math.cos(a) * b.speed * dt;
+                        const ny = b.y + Math.sin(a) * b.speed * dt;
+                        if (!isWall(nx, b.y, b.radius * 0.7)) b.x = nx;
+                        if (!isWall(b.x, ny, b.radius * 0.7)) b.y = ny;
+                    }
+                    // 플레이어 피격 체크
+                    players.forEach(p => {
+                        if (p.hp > 0 && p.invuln <= 0 && Math.hypot(p.x - b.x, p.y - b.y) < p.radius + b.radius - 4) {
+                            p.hp -= 1;
+                            p.invuln = 1.8;
+                            addFloat(p.x, p.y - 26, "💔 하트 -1!", "#ef4444");
+                        }
+                    });
+                });
+
+                // 전원 탈락 체크
+                if (players[0].hp <= 0 || players.every(p => p.hp <= 0)) {
+                    state = 'GAMEOVER';
+                    showModal("💀", "밤 동물에게 잡혔어요...", `아침에 돌본 동물: <b>${totalCared}마리</b><br>친구들과 협력해 다시 도전해보세요!`, "다시 도전하기");
+                }
+            }
+
+            // 상호작용 안내 문구
+            let prompt = "";
+            if (players.some(p => !p.isUser && p.hp < p.maxHp && Math.hypot(p.x - user.x, p.y - user.y) < 65)) {
+                prompt = "💖 [E / 스페이스] 다친 친구 하트 채워주기!";
+            } else if (state === 'DAY' && smallAnimals.some(a => Math.hypot(a.x - user.x, a.y - user.y) < 60)) {
+                prompt = "🐾 [F] 먹이주기  |  [E / 스페이스] 놀아주기";
+            }
+            if (prompt) {
+                promptPill.textContent = prompt;
+                promptPill.classList.remove('hidden');
+            } else {
+                promptPill.classList.add('hidden');
+            }
+
+            // 플로팅 텍스트
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                floatingTexts[i].y -= 28 * dt;
+                floatingTexts[i].life -= dt;
+                if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            updateHUD();
+        }
+
+        function showModal(icon, title, desc, btnText) {
+            modalIcon.textContent = icon;
+            modalTitle.textContent = title;
+            modalDesc.innerHTML = desc;
+            startBtn.textContent = btnText;
+            overlayModal.classList.remove('hidden');
+        }
+
+        function draw() {
+            // 맵 바닥색
+            if (currentMap === 'field') ctx.fillStyle = '#86efac';
+            else if (currentMap === 'maze') ctx.fillStyle = '#1e293b';
+            else ctx.fillStyle = '#334155';
+            ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+            // 타일 & 벽 렌더링
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const x = c * TILE, y = r * TILE;
+                    if (grid[r][c] === 1) {
+                        if (currentMap === 'field') {
+                            ctx.fillStyle = '#16a34a';
+                            ctx.fillRect(x + 4, y + 4, TILE - 8, TILE - 8);
+                        } else if (currentMap === 'maze') {
+                            ctx.fillStyle = '#0f172a';
+                            ctx.fillRect(x, y, TILE, TILE);
+                            ctx.fillStyle = '#14532d';
+                            ctx.fillRect(x + 3, y + 3, TILE - 6, TILE - 10);
+                        } else {
+                            // 병원 벽
+                            ctx.fillStyle = '#cbd5e1';
+                            ctx.fillRect(x, y, TILE, TILE);
+                            ctx.strokeStyle = '#64748b';
+                            ctx.strokeRect(x, y, TILE, TILE);
+                        }
+                    } else if (currentMap === 'hospital') {
+                        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+                        ctx.strokeRect(x, y, TILE, TILE);
+                    }
+                }
+            }
+
+            // 작은 동물 (아침)
+            smallAnimals.forEach(a => {
+                ctx.font = '26px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(a.emoji, a.x, a.y);
+                // 필요한 돌봄 표시
+                const need = `${!a.fed ? '🍖' : ''}${!a.played ? '🎾' : ''}`;
+                ctx.font = '12px sans-serif';
+                ctx.fillText(need, a.x, a.y - 22);
+            });
+
+            // 플레이어 4명
+            players.forEach(p => {
+                ctx.save();
+                if (p.hp <= 0) ctx.globalAlpha = 0.35;
+                else if (p.invuln > 0 && Math.floor(performance.now() / 100) % 2 === 0) ctx.globalAlpha = 0.5;
+
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = p.stroke;
+                ctx.lineWidth = p.isUser ? 3 : 2;
+                ctx.stroke();
+
+                ctx.fillStyle = currentMap === 'field' ? '#0f172a' : '#f8fafc';
+                ctx.font = 'bold 11px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(p.name, p.x, p.y - 20);
+                ctx.restore();
+            });
+
+            // 거대해진 밤 동물
+            bigAnimals.forEach(b => {
+                ctx.save();
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.radius + 8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.font = '46px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(b.emoji, b.x, b.y);
+                ctx.restore();
+            });
+
+            // 플로팅 텍스트
+            floatingTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.life);
+                ctx.font = 'bold 14px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+        }
+
+        function loop(ts) {
+            const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0);
+            lastTime = ts;
+            update(dt);
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        // 키보드 이벤트
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
+            if (e.code === 'KeyF') doFeed();
+            if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'KeyH') doPlayOrHeal();
+        });
+        window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+        document.getElementById('btn-feed').addEventListener('click', doFeed);
+        document.getElementById('btn-play').addEventListener('click', doPlayOrHeal);
+
+        // 모바일 조이스틱
+        const joyZone = document.getElementById('joystick-zone');
+        const joyKnob = document.getElementById('joystick-knob');
+        let joyCenter = { x: 0, y: 0 };
+        joyZone.addEventListener('touchstart', e => {
+            e.preventDefault();
+            joyActive = true;
+            const rect = joyZone.getBoundingClientRect();
+            joyCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        }, { passive: false });
+        joyZone.addEventListener('touchmove', e => {
+            if (!joyActive) return;
+            const t = e.touches[0];
+            const dx = t.clientX - joyCenter.x, dy = t.clientY - joyCenter.y;
+            const dist = Math.min(32, Math.hypot(dx, dy));
+            const a = Math.atan2(dy, dx);
+            const kx = Math.cos(a) * dist, ky = Math.sin(a) * dist;
+            joyKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+            joyVec = { x: kx / 32, y: ky / 32 };
+        }, { passive: false });
+        joyZone.addEventListener('touchend', () => {
+            joyActive = false;
+            joyKnob.style.transform = 'translate(0,0)';
+            joyVec = { x: 0, y: 0 };
+        });
+
+        startBtn.addEventListener('click', () => {
+            overlayModal.classList.add('hidden');
+            initGame();
+        });
+
+        window.onload = () => {
+            buildFieldMap();
+            requestAnimationFrame(loop);
+        };
+    </script>
+</body>
+</html>

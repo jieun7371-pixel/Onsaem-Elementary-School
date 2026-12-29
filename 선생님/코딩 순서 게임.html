@@ -1,0 +1,21 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>코딩 순서 게임</title><meta name="claude:search" content="초등 2학년용 코딩 놀이입니다. 화살표 명령을 순서대로 쌓아 로봇을 별까지 보냅니다. 다섯 단계입니다.">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>:root{color-scheme:light;--c:#7a4fd0;--bg:#f3f8ff;--card:#fff;--ink:#1d2b4a;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#172036;--card:#24304d;--ink:#f2f5ff}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#172036;--card:#24304d;--ink:#f2f5ff}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.5 Jua,sans-serif;text-align:center;word-break:keep-all}
+main{max-width:26rem;margin:auto;padding:1rem}h1{color:var(--c)}
+button{font:inherit;color:var(--ink);background:var(--card);border:3px solid var(--c);border-radius:1rem;padding:.7rem 1rem;cursor:pointer}
+.full{display:block;width:100%;margin:.6rem 0}.ok{background:#2e9e5b;color:#fff}.no{background:#d9484f;color:#fff}
+.big{font-size:2rem;background:var(--card);border-radius:1.5rem;padding:2rem 1rem;margin:1rem 0}</style></head>
+<body><main><h1>코딩 순서 게임</h1><p>화살표를 순서대로 눌러 🤖을 ⭐까지 보내요</p><div id="g" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:2.2rem"></div>
+<p id="q" style="min-height:2em"></p><div id="k"></div><p><button id="run">▶ 출발</button> <button id="del">⌫ 지우기</button></p><p id="m" aria-live="polite"></p></main><script>const $=i=>document.getElementById(i);const L=[[[0,3],[3,3],[]],[[0,3],[2,1],[]],[[0,3],[3,0],['1,3','2,1']],[[0,0],[0,2],['0,1','1,1']],[[3,3],[0,0],['3,2','1,1','2,1']]];
+const D={'⬆️':[0,-1],'⬇️':[0,1],'⬅️':[-1,0],'➡️':[1,0]};let l=0,c=[],p,busy=false,done=false;
+function draw(){const[,e,w]=L[l];let h='';for(let y=0;y<4;y++)for(let x=0;x<4;x++)h+='<div style="background:var(--card);border-radius:.6rem;aspect-ratio:1;display:grid;place-items:center">'+(x==p[0]&&y==p[1]?'🤖':x==e[0]&&y==e[1]?'⭐':w.includes(x+','+y)?'🪨':'')+'</div>';$('g').innerHTML=h;$('q').textContent=c.join(' ')}
+function load(){c=[];p=[...L[l][0]];done=false;$('run').textContent='▶ 출발';$('m').textContent=(l+1)+'단계';draw()}
+for(const a in D){const b=document.createElement('button');b.textContent=a;b.onclick=()=>{if(busy||done||c.length>11)return;c.push(a);p=[...L[l][0]];draw()};$('k').append(b,' ')}
+$('del').onclick=()=>{if(busy||done)return;c.pop();p=[...L[l][0]];draw()};
+$('run').onclick=async()=>{if(busy)return;if(done){l=(l+1)%L.length;load();return}busy=true;const[s,e,w]=L[l];p=[...s];draw();
+for(const a of c){await new Promise(r=>setTimeout(r,450));const x=p[0]+D[a][0],y=p[1]+D[a][1];if(x<0||x>3||y<0||y>3||w.includes(x+','+y))break;p=[x,y];draw();if(x==e[0]&&y==e[1]){done=true;break}}
+busy=false;$('m').textContent=done?'성공! 참 잘했어요 🎉':'아쉬워요. 순서를 고쳐 볼까요?';if(done)$('run').textContent=l==L.length-1?'처음부터':'다음 단계'};load()</script></body></html>

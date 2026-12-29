@@ -1,0 +1,18 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>역사 퀴즈</title><meta name="claude:search" content="초등 2학년을 위한 우리나라 역사 퀴즈입니다. 보기 세 개 중 하나를 골라 정답과 설명을 확인합니다.">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>:root{color-scheme:light;--c:#b25a1c;--bg:#f3f8ff;--card:#fff;--ink:#1d2b4a;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#172036;--card:#24304d;--ink:#f2f5ff}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#172036;--card:#24304d;--ink:#f2f5ff}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.5 Jua,sans-serif;text-align:center;word-break:keep-all}
+main{max-width:26rem;margin:auto;padding:1rem}h1{color:var(--c)}
+button{font:inherit;color:var(--ink);background:var(--card);border:3px solid var(--c);border-radius:1rem;padding:.7rem 1rem;cursor:pointer}
+.full{display:block;width:100%;margin:.6rem 0}.ok{background:#2e9e5b;color:#fff}.no{background:#d9484f;color:#fff}
+.big{font-size:2rem;background:var(--card);border-radius:1.5rem;padding:2rem 1rem;margin:1rem 0}</style></head>
+<body><main><h1>역사 퀴즈</h1><div class="big" id="p" style="font-size:1.5rem"></div><div id="a"></div><p id="m" aria-live="polite"></p></main><script>const $=i=>document.getElementById(i);const Q=[["한글을 만든 임금님은?", "세종대왕", "광개토대왕", "단군왕검", "백성이 쉽게 글을 쓰도록 만드셨어요."], ["거북선으로 나라를 지킨 분은?", "이순신 장군", "장영실", "신사임당", "바다에서 일본군을 물리치셨어요."], ["우리나라 첫 나라의 이름은?", "고조선", "조선", "고려", "단군왕검이 세웠다고 전해져요."], ["신라 때 별을 보려고 만든 것으로 알려진 것은?", "첨성대", "숭례문", "거북선", "경주에 가면 볼 수 있어요."], ["나라를 되찾은 것을 기념하는 날은?", "광복절", "어린이날", "한글날", "광복절은 8월 15일이에요."]];let n,s;function start(){n=0;s=0;show()}
+function btn(t,f){const b=document.createElement('button');b.className='full';b.textContent=t;b.onclick=f;$('a').append(b);return b}
+function show(){$('a').innerHTML='';$('m').textContent='';if(n==Q.length){$('p').textContent=Q.length+'문제 중 '+s+'개 맞혔어요! 🎉';btn('다시 하기',start);return}
+const q=Q[n];$('p').textContent=(n+1)+'. '+q[0];let done=false;
+q.slice(1,4).map((t,i)=>[t,i]).sort(()=>Math.random()-.5).forEach(([t,i])=>{const b=btn(t,()=>{if(done)return;done=true;if(i==0){s++;b.classList.add('ok')}else b.classList.add('no');
+$('m').textContent=(i==0?'딩동댕! ':'정답은 「'+q[1]+'」! ')+q[4];btn('다음 문제',()=>{n++;show()})});})}
+start()</script></body></html>

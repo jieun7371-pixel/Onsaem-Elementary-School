@@ -1,0 +1,18 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AI 퀴즈</title><meta name="claude:search" content="초등 2학년을 위한 인공지능 퀴즈입니다. 보기 세 개 중 하나를 골라 정답과 설명을 확인합니다.">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>:root{color-scheme:light;--c:#3d6ee8;--bg:#f3f8ff;--card:#fff;--ink:#1d2b4a;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#172036;--card:#24304d;--ink:#f2f5ff}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#172036;--card:#24304d;--ink:#f2f5ff}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.5 Jua,sans-serif;text-align:center;word-break:keep-all}
+main{max-width:26rem;margin:auto;padding:1rem}h1{color:var(--c)}
+button{font:inherit;color:var(--ink);background:var(--card);border:3px solid var(--c);border-radius:1rem;padding:.7rem 1rem;cursor:pointer}
+.full{display:block;width:100%;margin:.6rem 0}.ok{background:#2e9e5b;color:#fff}.no{background:#d9484f;color:#fff}
+.big{font-size:2rem;background:var(--card);border-radius:1.5rem;padding:2rem 1rem;margin:1rem 0}</style></head>
+<body><main><h1>AI 퀴즈</h1><div class="big" id="p" style="font-size:1.5rem"></div><div id="a"></div><p id="m" aria-live="polite"></p></main><script>const $=i=>document.getElementById(i);const Q=[["AI는 우리말로 무엇일까요?", "인공지능", "자연환경", "우주여행", "사람이 만든 똑똑한 컴퓨터 기술이에요."], ["AI는 무엇을 보고 배울까요?", "많은 자료", "맛있는 간식", "낮잠", "사진이나 글 같은 자료로 배워요."], ["AI가 들어 있는 것은?", "말을 알아듣는 스피커", "나무 연필", "종이컵", "말을 알아듣는 데 AI를 써요."], ["AI가 알려 준 답은 어떻게 할까요?", "맞는지 확인해요", "무조건 믿어요", "친구를 놀려요", "AI도 틀릴 수 있어요."], ["AI에게 말하면 안 되는 것은?", "우리 집 주소", "좋아하는 색", "공룡 이름", "내 정보는 소중히 지켜요."]];let n,s;function start(){n=0;s=0;show()}
+function btn(t,f){const b=document.createElement('button');b.className='full';b.textContent=t;b.onclick=f;$('a').append(b);return b}
+function show(){$('a').innerHTML='';$('m').textContent='';if(n==Q.length){$('p').textContent=Q.length+'문제 중 '+s+'개 맞혔어요! 🎉';btn('다시 하기',start);return}
+const q=Q[n];$('p').textContent=(n+1)+'. '+q[0];let done=false;
+q.slice(1,4).map((t,i)=>[t,i]).sort(()=>Math.random()-.5).forEach(([t,i])=>{const b=btn(t,()=>{if(done)return;done=true;if(i==0){s++;b.classList.add('ok')}else b.classList.add('no');
+$('m').textContent=(i==0?'딩동댕! ':'정답은 「'+q[1]+'」! ')+q[4];btn('다음 문제',()=>{n++;show()})});})}
+start()</script></body></html>

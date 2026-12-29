@@ -1,0 +1,15 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>영단어장</title><meta name="claude:search" content="초등 2학년용 영어 단어 카드입니다. 카드를 눌러 뜻을 보고 영어 발음을 들으며 열두 단어를 익힙니다.">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>:root{color-scheme:light;--c:#178a7a;--bg:#f3f8ff;--card:#fff;--ink:#1d2b4a;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#172036;--card:#24304d;--ink:#f2f5ff}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#172036;--card:#24304d;--ink:#f2f5ff}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.5 Jua,sans-serif;text-align:center;word-break:keep-all}
+main{max-width:26rem;margin:auto;padding:1rem}h1{color:var(--c)}
+button{font:inherit;color:var(--ink);background:var(--card);border:3px solid var(--c);border-radius:1rem;padding:.7rem 1rem;cursor:pointer}
+.full{display:block;width:100%;margin:.6rem 0}.ok{background:#2e9e5b;color:#fff}.no{background:#d9484f;color:#fff}
+.big{font-size:2rem;background:var(--card);border-radius:1.5rem;padding:2rem 1rem;margin:1rem 0}</style></head>
+<body><main><h1>영단어장</h1><button class="full big" id="card"></button><button class="full" id="say">🔊 소리 듣기</button><button id="prev">이전</button> <button id="next">다음</button><p id="c"></p></main><script>const $=i=>document.getElementById(i);const W=[["🍎", "apple", "사과"], ["🍌", "banana", "바나나"], ["🐶", "dog", "개"], ["🐱", "cat", "고양이"], ["🐘", "elephant", "코끼리"], ["📕", "book", "책"], ["✏️", "pencil", "연필"], ["🏫", "school", "학교"], ["☀️", "sun", "해"], ["🌙", "moon", "달"], ["💧", "water", "물"], ["👪", "family", "가족"]];let i=0,f=false;
+function show(){const w=W[i];$('card').innerHTML=w[0]+'<br>'+(f?w[2]:w[1]);$('c').textContent=(i+1)+' / '+W.length+' · 카드를 누르면 뒤집혀요'}
+$('card').onclick=()=>{f=!f;show()};$('next').onclick=()=>{i=(i+1)%W.length;f=false;show()};$('prev').onclick=()=>{i=(i+W.length-1)%W.length;f=false;show()};
+$('say').onclick=()=>{if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(W[i][1]);u.lang='en-US';u.rate=.8;speechSynthesis.speak(u)};show()</script></body></html>

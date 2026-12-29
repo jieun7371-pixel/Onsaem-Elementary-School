@@ -303,31 +303,6 @@
             ];
             props.forEach(([r, c]) => { grid[r][c] = 1; });
         }
-            // 중앙 공간
-            for (let r = 5; r <= 7; r++) for (let c = 9; c <= 11; c++) grid[r][c] = 0;
-        }
-
-        function buildHospitalMap() {
-            currentMap = 'hospital';
-            grid = Array.from({ length: ROWS }, (_, r) =>
-                Array.from({ length: COLS }, (_, c) => (r === 0 || c === 0 || r === ROWS - 1 || c === COLS - 1) ? 1 : 0)
-            );
-            // 병원 복도와 병실 벽 구조
-            for (let c = 2; c <= COLS - 3; c++) {
-                if (c !== 4 && c !== 10 && c !== 16) {
-                    grid[4][c] = 1;
-                    grid[8][c] = 1;
-                }
-            }
-            for (let r = 1; r <= ROWS - 2; r++) {
-                if (r !== 2 && r !== 6 && r !== 10) {
-                    grid[r][7] = 1;
-                    grid[r][13] = 1;
-                }
-            }
-            // 로비 기둥
-            grid[6][10] = 1;
-        }
 
         function isWall(x, y, rad = 12) {
             const pts = [[x-rad, y-rad], [x+rad, y-rad], [x-rad, y+rad], [x+rad, y+rad]];
@@ -811,6 +786,20 @@
         // 키보드 이벤트
         window.addEventListener('keydown', e => {
             keys[e.code] = true;
+            if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+                e.preventDefault();
+            }
+            if (e.code === 'KeyF') doFeed();
+            if (e.code === 'KeyE' || e.code === 'Space') doPlayOrHeal();
+        });
+        window.addEventListener('keyup', e => {
+            keys[e.code] = false;
+        });
+
+        // 하단 먹이 / 놀기·치료 버튼 이벤트
+        document.getElementById('btn-feed').addEventListener('click', doFeed);
+        document.getElementById('btn-play').addEventListener('click', doPlayOrHeal);
+
         // 모바일/PC 공용 조이스틱
         const joyZone = document.getElementById('joystick-zone');
         const joyKnob = document.getElementById('joystick-knob');

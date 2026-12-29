@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방학계획표 | 온샘초등학교</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:#dceefa;color:#17324d;font:17px/1.5 Jua,sans-serif}
+main{max-width:720px;margin:auto}
+h1{text-align:center;font-size:1.7rem;margin:6px 0 12px}
+h2{font-size:1.2rem;margin:0 0 10px}
+section{background:#fff;border-radius:18px;padding:14px;margin-bottom:12px}
+input,select,button{font:inherit;color:inherit;border:2px solid #9cc4e4;border-radius:10px;padding:7px;background:#fff;min-width:0;max-width:100%}
+button{cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}
+.grow{flex:1;min-width:130px}
+.on,button[aria-pressed=true]{background:#17324d;border-color:#17324d;color:#fff}
+.go{width:100%;background:#d93a4a;border-color:#d93a4a;color:#fff}
+.tab{display:none}.tab.show{display:block}
+nav button{flex:1;padding:8px 2px}
+svg{width:100%;max-width:420px;margin:auto;display:block}
+.item{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:10px;margin-top:6px}
+.item span{flex:1}
+.scroll{overflow-x:auto}
+table{width:100%;min-width:600px;table-layout:fixed;border-collapse:collapse;font-size:13px}
+th,td{border:1px solid #9cc4e4;padding:3px;vertical-align:top}
+td div{border-radius:6px;padding:3px;margin-bottom:3px}
+progress{width:100%;height:14px;accent-color:#d93a4a}
+.msg{color:#b3202f;margin:4px 0 0}
+@media print{
+ body{background:#fff;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .tab{display:block}.no-print{display:none!important}
+ table{min-width:0;font-size:10px}
+ section{padding:6px}svg{max-width:330px}tr,.item{break-inside:avoid}
+}
+#preset button{padding:5px 10px;font-size:14px}
+#view button{flex:1;padding:6px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>⛄ 겨울방학 계획표</h1>
+<section class="row">2학년
+ <select id="ban" aria-label="반"><option>1반</option><option>2반</option><option>3반</option><option>4반</option></select>
+ <input id="name" class="grow" placeholder="내 이름" maxlength="8">
+</section>
+<nav class="row no-print">
+ <button data-t="day" class="on">하루</button><button data-t="week">일주일</button><button data-t="hw">숙제</button><button data-t="trip">긴 일정</button><button data-t="pro">약속</button>
+</nav>
+
+<div class="tab show" id="day">
+ <section>
+  <div class="row"><h2 class="grow" id="dayTitle"></h2></div><div class="row no-print" id="view"></div>
+  <svg id="clock" viewBox="0 0 320 320" role="img" aria-label="하루 생활 계획표"></svg>
+  <div id="list"></div>
+ </section>
+ <section class="no-print">
+  <h2>일정 넣기</h2>
+  <div class="row"><select id="cat" class="grow" aria-label="종류"></select></div>
+  <div class="row" id="preset"></div>
+  <div class="row"><input id="custom" class="grow" placeholder="할 일 (위에서 고르거나 직접 쓰기)" maxlength="10"></div>
+  <div class="row"><select id="start" class="grow" aria-label="시작"></select>~<select id="end" class="grow" aria-label="끝"></select></div>
+  <div class="row" id="days"></div>
+  <div class="row"><button data-d="01234">평일</button><button data-d="56">주말</button><button data-d="0123456">매일</button></div>
+  <button class="go" id="add">계획표에 넣기</button>
+  <p class="msg" id="msg" role="alert"></p>
+ </section>
+</div>
+
+<div class="tab" id="week"><section><h2>📅 일주일 시간표</h2><div class="scroll"><table id="table"></table></div></section></div>
+
+<div class="tab" id="hw"><section>
+ <h2>📚 방학 숙제</h2>
+ <div class="no-print">
+  <div class="row"><input id="hname" class="grow" placeholder="예: 일기 쓰기, 독서록" maxlength="20"></div>
+  <div class="row">모두 <input id="htotal" type="number" min="1" max="100" value="1" style="width:80px">번, 마감 <input id="hdue" type="date" class="grow"></div>
+  <button class="go" id="hadd">숙제 넣기</button><p class="msg" id="hmsg" role="alert"></p>
+ </div>
+ <p id="total"></p><div id="hlist"></div>
+</section></div>
+
+<div class="tab" id="trip"><section>
+ <h2>🧳 여행과 긴 일정</h2>
+ <div class="no-print">
+  <div class="row"><input id="tname" class="grow" placeholder="예: 가족 여행, 겨울 캠프" maxlength="20"></div>
+  <div class="row"><input type="date" id="from" class="grow" aria-label="시작 날짜">~<input type="date" id="to" class="grow" aria-label="끝 날짜"></div>
+  <button class="go" id="tadd">일정 넣기</button><p class="msg" id="tmsg" role="alert"></p>
+ </div>
+ <div id="trips"></div>
+</section></div>
+
+<div class="tab" id="pro"><section>
+ <h2>⭐ 나의 방학 약속</h2>
+ <div class="row"><input class="grow promise" placeholder="건강 약속" maxlength="30"></div>
+ <div class="row"><input class="grow promise" placeholder="공부 약속" maxlength="30"></div>
+ <div class="row"><input class="grow promise" placeholder="안전 약속" maxlength="30"></div>
+</section></div>
+
+<div class="row no-print"><button class="go" id="print">🖨️ 전체 인쇄하기</button><button id="reset">처음부터</button></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const DAYS=['월','화','수','목','금','토','일'];
+const CATS={
+ life:['🏠 생활','#dfe8ef',['잠자기','아침 식사','점심 식사','저녁 식사','씻기','집안일 돕기']],
+ school:['🏫 학교(방과후·늘봄)','#bfe8c4',['늘봄교실','방과후 수업','돌봄교실']],
+ academy:['🎒 학원','#dcc9f4',['영어 학원','수학 학원','태권도','피아노','미술 학원']],
+ study:['✏️ 숙제·공부','#bcd4f6',['방학 숙제','일기 쓰기','책 읽기','수학 문제 풀기']],
+ want:['💖 하고 싶은 일','#ffd0a6',['자유 놀이','운동하기','만들기','게임','영상 보기']]};
+const PALETTE=['#ffb3ba','#ffd59e','#fff09a','#c3eb9f','#a8e6cf','#a5e3f0','#b3c9ff','#d3bcf6','#f7b8e1','#e8c9a8','#cfd8dc','#ff9f80','#8fd3c1','#9ec5e8'];
+// 아직 색이 없는 일정에는 가장 적게 쓰인 색을 칠해요
+function paint(){data.plans.forEach(p=>{if(p.c!=null)return;const n=PALETTE.map((_,i)=>data.plans.filter(q=>q.c===i).length);p.c=n.indexOf(Math.min(...n))})}
+const KEY='onsaem-winter-2';
+let data={plans:[],hw:[],trips:[],pr:['','',''],ban:'1반',name:''};
+
+function make(tag,parent,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;parent.append(n);return n}
+const time=m=>`${m%1440<720?'오전':'오후'} ${Math.floor(m/60)%12||12}:${String(m%60).padStart(2,'0')}`;
+for(let m=0;m<1440;m+=10){$('start').add(new Option(time(m),m));$('end').add(new Option(time(m),m))}
+$('start').value=540;$('end').value=600;
+for(const k in CATS)$('cat').add(new Option(CATS[k][0],k));
+$('cat').onchange=()=>{$('preset').textContent='';CATS[$('cat').value][2].forEach(a=>{const b=make('button',$('preset'),a);b.onclick=()=>$('custom').value=a})};
+$('cat').onchange();
+let view=(new Date().getDay()+6)%7;
+DAYS.forEach((d,i)=>{const b=make('button',$('days'),d,'grow');b.style.minWidth=0;b.setAttribute('aria-pressed',i<5);
+ b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');
+ make('button',$('view'),d).onclick=()=>{view=i;drawDay()}});
+document.querySelectorAll('[data-d]').forEach(q=>q.onclick=()=>[...$('days').children].forEach((b,i)=>b.setAttribute('aria-pressed',q.dataset.d.includes(i))));
+document.querySelectorAll('[data-t]').forEach(q=>q.onclick=()=>{
+ stopEdit();
+ document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b===q));
+ document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('show',t.id===q.dataset.t))});
+
+// 요일별 차지하는 시간(일주일을 10분 칸으로 계산, 밤을 넘기면 다음 날까지)
+const slots=p=>p.days.flatMap(d=>Array.from({length:(p.e-p.s+1440)%1440/10},(_,i)=>(d*144+p.s/10+i)%1008));
+
+$('add').onclick=()=>{
+ const name=$('custom').value.trim(),s=+$('start').value,e=+$('end').value;
+ const days=[...$('days').children].flatMap((b,i)=>b.getAttribute('aria-pressed')==='true'?[i]:[]);
+ const p={name,s,e,days,cat:$('cat').value};
+ if(!name)return $('msg').textContent='할 일을 고르거나 써 주세요.';
+ if(s===e)return $('msg').textContent='시작과 끝 시각을 다르게 골라 주세요.';
+ if(!days.length)return $('msg').textContent='요일을 하나 이상 골라 주세요.';
+ const used=new Set(data.plans.filter(q=>q!==editing).flatMap(slots));
+ const hit=slots(p).find(x=>used.has(x));
+ if(hit!=null)return $('msg').textContent=DAYS[Math.floor(hit/144)]+'요일에 시간이 겹치는 일정이 있어요.';
+ if(data.plans.includes(editing))p.c=editing.c;
+ if(data.plans.includes(editing))data.plans.splice(data.plans.indexOf(editing),1);
+ data.plans.push(p);data.plans.sort((a,b)=>a.s-b.s);
+ $('msg').textContent='';$('custom').value='';view=days[0];$('start').value=e;$('end').value=(e+60)%1440;
+ stopEdit();render();
+};
+
+function item(box,text,color,list,x){const d=make('div',$(box),null,'item');d.style.background=color;make('span',d,text);
+ make('button',d,'수정','no-print').onclick=()=>startEdit(list,x);
+ make('button',d,'지우기','no-print').onclick=()=>{if(editing===x)stopEdit();list.splice(list.indexOf(x),1);render()};return d}
+
+let editing=null;
+const FORMS={add:'계획표에 넣기',hadd:'숙제 넣기',tadd:'일정 넣기'};
+for(const id in FORMS){const c=document.createElement('button');c.textContent='수정 취소';c.className='cancel no-print';c.hidden=true;c.style.cssText='width:100%;margin-top:6px';c.onclick=()=>stopEdit();$(id).after(c)}
+function stopEdit(){if(!editing)return;editing=null;
+ for(const id in FORMS){$(id).textContent=FORMS[id];$(id).nextElementSibling.hidden=true}
+ ['custom','hname','hdue','tname','from','to'].forEach(i=>$(i).value='');$('htotal').value=1;
+ ['msg','hmsg','tmsg'].forEach(i=>$(i).textContent='')}
+function startEdit(list,x){stopEdit();editing=x;let id;
+ if(list===data.plans){id='add';$('cat').value=x.cat;$('cat').onchange();$('custom').value=x.name;$('start').value=x.s;$('end').value=x.e;
+  [...$('days').children].forEach((b,i)=>b.setAttribute('aria-pressed',x.days.includes(i)))}
+ else if(list===data.hw){id='hadd';$('hname').value=x.name;$('htotal').value=x.total;$('hdue').value=x.due}
+ else{id='tadd';$('tname').value=x.name;$('from').value=x.from;$('to').value=x.to}
+ $(id).textContent='수정한 내용 저장';$(id).nextElementSibling.hidden=false;
+ $(id).closest('section').scrollIntoView({behavior:'smooth'})}
+
+const NS='http://www.w3.org/2000/svg';
+function svg(tag,attr,text){const n=document.createElementNS(NS,tag);for(const k in attr)n.setAttribute(k,attr[k]);if(text!=null)n.textContent=text;$('clock').append(n)}
+const xy=(m,r)=>{const a=m/1440*2*Math.PI-Math.PI/2;return[160+r*Math.cos(a),160+r*Math.sin(a)]};
+const label=(m,r,text,size)=>{const[x,y]=xy(m,r);svg('text',{x,y,'text-anchor':'middle','dominant-baseline':'middle','font-size':size,fill:'#17324d'},text)};
+
+function drawDay(){
+ const d=view;[...$('view').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===d));
+ const today=data.plans.filter(p=>p.days.includes(d));
+ $('dayTitle').textContent=DAYS[d]+'요일 하루';$('clock').textContent='';$('list').textContent='';
+ svg('circle',{cx:160,cy:160,r:132,fill:'#f4f9fd',stroke:'#17324d'});
+ today.forEach(p=>{const len=(p.e-p.s+1440)%1440;
+  svg('path',{d:`M160 160L${xy(p.s,132)}A132 132 0 ${len>720?1:0} 1 ${xy(p.s+len,132)}Z`,fill:PALETTE[p.c%PALETTE.length],stroke:'#17324d'})});
+ today.forEach(p=>{const len=(p.e-p.s+1440)%1440;if(len>=40)label(p.s+len/2,90,p.name,len<90?9:12)});
+ for(let h=1;h<=24;h++)label(h*60,147,h,11);
+ if(!today.length)make('p',$('list'),'아직 일정이 없어요. 아래에서 넣어 주세요.');
+ today.forEach(p=>item('list',`${time(p.s)} ~ ${time(p.e)}  ${p.name} (${p.days.map(i=>DAYS[i]).join('')})`,PALETTE[p.c%PALETTE.length],data.plans,p));
+}
+function drawWeek(){
+ const t=$('table');t.textContent='';
+ const head=make('tr',t),body=make('tr',t);
+ let view=(new Date().getDay()+6)%7;
+DAYS.forEach((d,i)=>{make('th',head,d);const td=make('td',body);
+  data.plans.filter(p=>p.days.includes(i)).forEach(p=>make('div',td,`${time(p.s)} ${p.name}`).style.background=PALETTE[p.c%PALETTE.length])});
+}
+const md=v=>{const[,m,d]=v.split('-');return `${+m}월 ${+d}일`};
+function drawHw(){
+ $('hlist').textContent='';
+ const sum=k=>data.hw.reduce((a,h)=>a+h[k],0);
+ $('total').textContent=data.hw.length?`전체 ${Math.round(sum('done')/sum('total')*100)}% 했어요`:'아직 넣은 숙제가 없어요.';
+ data.hw.forEach(h=>{
+  const d=item('hlist',`${h.done===h.total?'🎉 ':''}${h.name} ${h.done}/${h.total}${h.due?' · '+md(h.due)+'까지':''}`,'#eef6fd',data.hw,h);
+  [['−',-1],['＋',1]].forEach(([s,n])=>{const b=make('button',d,s,'no-print');b.onclick=()=>{h.done=Math.min(h.total,Math.max(0,h.done+n));render()}});
+  const g=make('progress',$('hlist'));g.max=h.total;g.value=h.done});
+}
+function drawTrips(){
+ $('trips').textContent='';
+ data.trips.forEach(t=>item('trips',`${md(t.from)} ~ ${md(t.to)} (${(new Date(t.to)-new Date(t.from))/864e5+1}일)  ${t.name}`,'#ffe08a',data.trips,t));
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
+function render(){paint();drawDay();drawWeek();drawHw();drawTrips();save()}
+
+$('hadd').onclick=()=>{
+ const name=$('hname').value.trim(),total=Math.floor(+$('htotal').value);
+ if(!name||total<1)return $('hmsg').textContent='숙제 이름과 횟수를 넣어 주세요.';
+ const due=$('hdue').value;
+ if(editing){Object.assign(editing,{name,total,due,done:Math.min(editing.done,total)});stopEdit()}
+ else data.hw.push({name,total,done:0,due});
+ $('hname').value=$('hmsg').textContent='';render()};
+$('tadd').onclick=()=>{
+ const name=$('tname').value.trim(),from=$('from').value,to=$('to').value||from;
+ if(!name||!from)return $('tmsg').textContent='일정 이름과 시작 날짜를 넣어 주세요.';
+ if(to<from)return $('tmsg').textContent='끝 날짜가 시작 날짜보다 빨라요.';
+ if(editing){Object.assign(editing,{name,from,to});stopEdit()}else data.trips.push({name,from,to});data.trips.sort((a,b)=>a.from.localeCompare(b.from));
+ $('tname').value=$('from').value=$('to').value=$('tmsg').textContent='';render()};
+
+try{data={...data,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
+$('ban').value=data.ban;$('name').value=data.name;
+$('ban').oninput=$('name').oninput=()=>{data.ban=$('ban').value;data.name=$('name').value;save()};
+document.querySelectorAll('.promise').forEach((x,i)=>{x.value=data.pr[i];x.oninput=()=>{data.pr[i]=x.value;save()}});
+$('start').onchange=()=>$('end').value=(+$('start').value+60)%1440;
+$('print').onclick=()=>window.print();
+let armed=false;
+$('reset').onclick=()=>{
+ if(!armed){armed=true;$('reset').textContent='한 번 더 누르면 모두 지워요';setTimeout(()=>{armed=false;$('reset').textContent='처음부터'},3000);return}
+ try{localStorage.removeItem(KEY)}catch(e){}
+ location.reload()};
+render();
+</script>
+</body>
+</html>

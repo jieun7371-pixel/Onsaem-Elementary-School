@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>산타 선물 배달 대작전!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Jua', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+            background: #0b132b;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* 왼쪽 하단 가상 조이스틱 */
+        #joystickZone {
+            position: fixed;
+            bottom: 24px;
+            left: 24px;
+            width: 136px;
+            height: 136px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.16);
+            border: 3px solid rgba(255, 255, 255, 0.45);
+            backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 30;
+            touch-action: none;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+        }
+        #joystickKnob {
+            width: 58px;
+            height: 58px;
+            border-radius: 9999px;
+            background: linear-gradient(145deg, #ffffff, #fde68a);
+            border: 3px solid #f59e0b;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+            pointer-events: none;
+            transform: translate(0px, 0px);
+            transition: transform 0.04s linear;
+        }
+        /* 오른쪽 하단 선물 투하 버튼 */
+        #dropBtn {
+            position: fixed;
+            bottom: 26px;
+            right: 26px;
+            width: 124px;
+            height: 124px;
+            border-radius: 9999px;
+            background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+            border: 4px solid #fef08a;
+            box-shadow: 0 8px 0 #7f1d1d, 0 14px 24px rgba(0, 0, 0, 0.45);
+            z-index: 30;
+            touch-action: none;
+            transition: transform 0.08s, box-shadow 0.08s;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #dropBtn:active, #dropBtn.pressed {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #7f1d1d, 0 6px 12px rgba(0, 0, 0, 0.45);
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.85); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative m-0 p-0">
+
+    <!-- 게임 캔버스 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 상단 HUD -->
+    <div class="fixed top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-20">
+        <div class="bg-slate-900/80 backdrop-blur-md border-2 border-amber-400 rounded-full px-4 py-1.5 text-white flex items-center gap-2 shadow-lg">
+            <span class="text-xl">🎅</span>
+            <span id="diffText" class="text-amber-300 text-base sm:text-lg">쉬움</span>
+        </div>
+
+        <div class="bg-slate-900/80 backdrop-blur-md border-2 border-emerald-400 rounded-full px-4 py-1.5 text-white flex items-center gap-2 shadow-lg">
+            <span class="text-lg">🎁</span>
+            <span id="giftText" class="text-emerald-300 text-base sm:text-lg font-bold">0 / 6</span>
+        </div>
+
+        <div class="bg-slate-900/80 backdrop-blur-md border-2 border-rose-400 rounded-full px-4 py-1.5 text-white flex items-center gap-2 shadow-lg">
+            <span class="text-lg">⏱️</span>
+            <span id="timerText" class="text-rose-300 text-base sm:text-lg font-bold">60초</span>
+        </div>
+    </div>
+
+    <!-- 왼쪽 하단 가상 조이스틱 -->
+    <div id="joystickZone">
+        <div id="joystickKnob"></div>
+    </div>
+
+    <!-- 오른쪽 하단 선물 전달 버튼 -->
+    <button id="dropBtn" type="button" class="flex flex-col items-center justify-center text-white focus:outline-none">
+        <span class="text-4xl leading-none mb-1">🎁</span>
+        <span class="text-base leading-tight drop-shadow">선물<br>배달!</span>
+    </button>
+
+    <!-- 시작 / 결과 모달 -->
+    <div id="modalOverlay" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl border-8 border-red-500 p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl animate-pop">
+            <div id="modalEmoji" class="text-6xl mb-2">🎅🛷</div>
+            <h1 id="modalTitle" class="text-3xl text-red-700 mb-2">산타 선물 배달 대작전</h1>
+            <p id="modalDesc" class="text-slate-600 text-sm sm:text-base mb-4 leading-relaxed">
+                <strong>왼쪽 조이스틱</strong>으로 썰매를 움직여<br>
+                굴뚝 위에서 <strong>오른쪽 버튼</strong>으로 선물을 떨어뜨리세요!<br>
+                제한시간 안에 목표 선물을 모두 배달하면 성공!
+            </p>
+
+            <!-- 난이도 선택 버튼 -->
+            <div id="diffSelectBox" class="grid grid-cols-3 gap-2 mb-5">
+                <button type="button" onclick="selectDiff('easy')" id="btnEasy" class="py-2.5 px-1 rounded-2xl border-2 border-emerald-500 bg-emerald-100 text-emerald-900 text-sm font-bold transition">
+                    쉬움<br><span class="text-[11px] font-normal">6개 / 60초</span>
+                </button>
+                <button type="button" onclick="selectDiff('medium')" id="btnMedium" class="py-2.5 px-1 rounded-2xl border-2 border-slate-200 bg-slate-50 text-slate-700 text-sm font-bold transition">
+                    중간<br><span class="text-[11px] font-normal">10개 / 55초</span>
+                </button>
+                <button type="button" onclick="selectDiff('hard')" id="btnHard" class="py-2.5 px-1 rounded-2xl border-2 border-slate-200 bg-slate-50 text-slate-700 text-sm font-bold transition">
+                    어려움<br><span class="text-[11px] font-normal">14개 / 50초</span>
+                </button>
+            </div>
+
+            <button id="startBtn" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-red-500 to-rose-600 hover:brightness-105 text-white text-2xl border-4 border-amber-200 shadow-lg active:scale-95 transition">
+                배달 출발하기!
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 효과음 (Tone.js)
+        // ==========================================
+        let audioReady = false;
+        let dropSynth, hitSynth, winSynth, failSynth;
+
+        function initAudio() {
+            if (audioReady) return;
+            try {
+                Tone.start();
+                dropSynth = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.01, decay: 0.15, sustain: 0 } }).toDestination();
+                dropSynth.volume.value = -10;
+                hitSynth = new Tone.PolySynth(Tone.Synth).toDestination();
+                hitSynth.volume.value = -8;
+                winSynth = new Tone.PolySynth(Tone.Synth).toDestination();
+                winSynth.volume.value = -6;
+                failSynth = new Tone.MembraneSynth().toDestination();
+                failSynth.volume.value = -6;
+                audioReady = true;
+            } catch (e) {}
+        }
+
+        function playSound(type) {
+            if (!audioReady) return;
+            try {
+                const now = Tone.now();
+                if (type === 'drop') dropSynth.triggerAttackRelease('G4', '16n', now);
+                else if (type === 'delivered') hitSynth.triggerAttackRelease(['C5', 'E5', 'G5'], '16n', now);
+                else if (type === 'bump') failSynth.triggerAttackRelease('A2', '16n', now);
+                else if (type === 'win') winSynth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '2n', now);
+                else if (type === 'lose') failSynth.triggerAttackRelease('C2', '4n', now);
+            } catch (e) {}
+        }
+
+        // ==========================================
+        // 2. 난이도 설정
+        // ==========================================
+        const DIFFICULTIES = {
+            easy:   { label: '쉬움',   target: 6,  time: 60, speed: 220, scrollSpeed: 75,  cloudCount: 1, chimneyW: 54 },
+            medium: { label: '중간',   target: 10, time: 55, speed: 250, scrollSpeed: 105, cloudCount: 2, chimneyW: 44 },
+            hard:   { label: '어려움', target: 14, time: 50, speed: 280, scrollSpeed: 140, cloudCount: 3, chimneyW: 36 }
+        };
+
+        let selectedDiffKey = 'easy';
+        let currentDiff = DIFFICULTIES.easy;
+
+        // ==========================================
+        // 3. 캔버스 및 게임 상태
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        const diffText = document.getElementById('diffText');
+        const giftText = document.getElementById('giftText');
+        const timerText = document.getElementById('timerText');
+        const modalOverlay = document.getElementById('modalOverlay');
+        const modalEmoji = document.getElementById('modalEmoji');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalDesc = document.getElementById('modalDesc');
+        const startBtn = document.getElementById('startBtn');
+        const dropBtn = document.getElementById('dropBtn');
+
+        let gameState = 'MENU'; // MENU, PLAYING, WIN, LOSE
+        let delivered = 0;
+        let timeLeft = 60;
+        let dropCooldown = 0;
+        let lastTime = 0;
+
+        // 오브젝트
+        const santa = { x: 140, y: 180, r: 24, stunTimer: 0 };
+        let stars = [];
+        let snowflakes = [];
+        let houses = [];
+        let gifts = [];
+        let clouds = [];
+        let popups = [];
+
+        // 입력 (조이스틱 + 키보드)
+        const input = { dx: 0, dy: 0 };
+        const keysDown = {};
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+
+            stars = Array.from({ length: 70 }, () => ({
+                x: Math.random() * width,
+                y: Math.random() * (height * 0.65),
+                r: Math.random() * 2 + 0.6,
+                twinkle: Math.random() * Math.PI * 2
+            }));
+
+            snowflakes = Array.from({ length: 65 }, () => ({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: Math.random() * 2.5 + 1,
+                vy: Math.random() * 45 + 20,
+                vx: Math.random() * 20 - 25
+            }));
+        }
+        window.addEventListener('resize', resize);
+
+        window.selectDiff = function(key) {
+            selectedDiffKey = key;
+            currentDiff = DIFFICULTIES[key];
+            const map = { easy: 'btnEasy', medium: 'btnMedium', hard: 'btnHard' };
+            for (const [k, id] of Object.entries(map)) {
+                const el = document.getElementById(id);
+                if (k === key) {
+                    el.className = 'py-2.5 px-1 rounded-2xl border-2 border-emerald-500 bg-emerald-100 text-emerald-900 text-sm font-bold transition';
+                } else {
+                    el.className = 'py-2.5 px-1 rounded-2xl border-2 border-slate-200 bg-slate-50 text-slate-700 text-sm font-bold transition';
+                }
+            }
+        };
+
+        function spawnInitialHouses() {
+            houses = [];
+            const spacing = Math.max(210, Math.floor(width / 3.2));
+            for (let i = 0; i < 6; i++) {
+                houses.push(createHouse(width * 0.35 + i * spacing));
+            }
+        }
+
+        function createHouse(x) {
+            const h = 95 + Math.random() * 75;
+            const w = 105 + Math.random() * 45;
+            const roofColor = ['#b91c1c', '#15803d', '#1d4ed8', '#7c2d12'][Math.floor(Math.random() * 4)];
+            const wallColor = ['#fef3c7', '#ffedd5', '#e2e8f0', '#fde68a'][Math.floor(Math.random() * 4)];
+            return {
+                x,
+                w,
+                h,
+                roofColor,
+                wallColor,
+                chimneyW: currentDiff.chimneyW,
+                chimneyH: 38,
+                delivered: false
+            };
+        }
+
+        function spawnClouds() {
+            clouds = [];
+            for (let i = 0; i < currentDiff.cloudCount; i++) {
+                clouds.push({
+                    x: width * 0.5 + i * (width * 0.45),
+                    y: 110 + Math.random() * (height * 0.36),
+                    r: 34 + Math.random() * 14,
+                    speed: currentDiff.scrollSpeed * (1.25 + Math.random() * 0.3)
+                });
+            }
+        }
+
+        function startGame() {
+            initAudio();
+            currentDiff = DIFFICULTIES[selectedDiffKey];
+            delivered = 0;
+            timeLeft = currentDiff.time;
+            dropCooldown = 0;
+            gifts = [];
+            popups = [];
+            santa.x = Math.min(180, width * 0.25);
+            santa.y = Math.max(120, height * 0.28);
+            santa.stunTimer = 0;
+
+            spawnInitialHouses();
+            spawnClouds();
+            updateHUD();
+            modalOverlay.classList.add('hidden');
+            gameState = 'PLAYING';
+        }
+
+        startBtn.addEventListener('click', startGame);
+
+        function updateHUD() {
+            diffText.textContent = currentDiff.label;
+            giftText.textContent = `${delivered} / ${currentDiff.target}`;
+            timerText.textContent = `${Math.max(0, Math.ceil(timeLeft))}초`;
+        }
+
+        // ==========================================
+        // 4. 선물 투하
+        // ==========================================
+        function dropGift() {
+            if (gameState !== 'PLAYING') return;
+            initAudio();
+            dropBtn.classList.add('pressed');
+            setTimeout(() => dropBtn.classList.remove('pressed'), 100);
+
+            if (dropCooldown > 0) return;
+            dropCooldown = 0.28;
+            gifts.push({
+                x: santa.x,
+                y: santa.y + 18,
+                vy: 120,
+                vx: 30,
+                color: ['#ef4444', '#22c55e', '#f59e0b', '#a855f7'][Math.floor(Math.random() * 4)]
+            });
+            playSound('drop');
+        }
+
+        dropBtn.addEventListener('touchstart', e => { e.preventDefault(); dropGift(); }, { passive: false });
+        dropBtn.addEventListener('mousedown', e => { e.preventDefault(); dropGift(); });
+
+        // ==========================================
+        // 5. 왼쪽 하단 가상 조이스틱
+        // ==========================================
+        const joyZone = document.getElementById('joystickZone');
+        const joyKnob = document.getElementById('joystickKnob');
+        let joyActive = false;
+        let joyCX = 0, joyCY = 0;
+        const maxJoy = 40;
+
+        function startJoy(cx, cy) {
+            initAudio();
+            const rect = joyZone.getBoundingClientRect();
+            joyCX = rect.left + rect.width / 2;
+            joyCY = rect.top + rect.height / 2;
+            joyActive = true;
+            moveJoy(cx, cy);
+        }
+
+        function moveJoy(cx, cy) {
+            if (!joyActive) return;
+            let dx = cx - joyCX;
+            let dy = cy - joyCY;
+            const d = Math.hypot(dx, dy);
+            if (d > maxJoy) { dx = (dx / d) * maxJoy; dy = (dy / d) * maxJoy; }
+            joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            input.dx = dx / maxJoy;
+            input.dy = dy / maxJoy;
+        }
+
+        function endJoy() {
+            joyActive = false;
+            joyKnob.style.transform = 'translate(0px, 0px)';
+            input.dx = 0;
+            input.dy = 0;
+        }
+
+        joyZone.addEventListener('touchstart', e => { e.preventDefault(); startJoy(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
+        joyZone.addEventListener('touchmove', e => { e.preventDefault(); moveJoy(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
+        joyZone.addEventListener('touchend', e => { e.preventDefault(); endJoy(); });
+        joyZone.addEventListener('touchcancel', endJoy);
+        joyZone.addEventListener('mousedown', e => startJoy(e.clientX, e.clientY));
+        window.addEventListener('mousemove', e => { if (joyActive) moveJoy(e.clientX, e.clientY); });
+        window.addEventListener('mouseup', () => { if (joyActive) endJoy(); });
+
+        window.addEventListener('keydown', e => {
+            const k = e.key.toLowerCase();
+            keysDown[k] = true;
+            if (k === ' ') { e.preventDefault(); dropGift(); }
+        });
+        window.addEventListener('keyup', e => keysDown[e.key.toLowerCase()] = false);
+
+        // ==========================================
+        // 6. 게임 업데이트 & 렌더링
+        // ==========================================
+        function showEndModal(isWin) {
+            gameState = isWin ? 'WIN' : 'LOSE';
+            if (isWin) {
+                playSound('win');
+                modalEmoji.textContent = '🎉🎁';
+                modalTitle.textContent = `${currentDiff.label} 배달 성공!`;
+                modalDesc.innerHTML = `남은 시간 <strong>${Math.ceil(timeLeft)}초</strong>를 남기고<br>선물 <strong>${delivered}개</strong>를 모두 배달했습니다!`;
+                startBtn.textContent = '다시 도전하기';
+            } else {
+                playSound('lose');
+                modalEmoji.textContent = '⏰😢';
+                modalTitle.textContent = '시간 초과!';
+                modalDesc.innerHTML = `아쉬워요! <strong>${delivered} / ${currentDiff.target}개</strong> 배달 완료.<br>다시 한 번 도전해 보세요!`;
+                startBtn.textContent = '다시 도전하기';
+            }
+            modalOverlay.classList.remove('hidden');
+        }
+
+        function update(dt) {
+            // 배경 눈송이
+            for (const s of snowflakes) {
+                s.y += s.vy * dt;
+                s.x += s.vx * dt;
+                if (s.y > height) { s.y = -5; s.x = Math.random() * width; }
+                if (s.x < 0) s.x = width;
+            }
+
+            if (gameState !== 'PLAYING') return;
+
+            timeLeft -= dt;
+            if (dropCooldown > 0) dropCooldown -= dt;
+            if (santa.stunTimer > 0) santa.stunTimer -= dt;
+            updateHUD();
+
+            if (timeLeft <= 0) {
+                timeLeft = 0;
+                showEndModal(false);
+                return;
+            }
+
+            // 산타 이동
+            let mx = input.dx;
+            let my = input.dy;
+            if (keysDown['arrowleft'] || keysDown['a']) mx = -1;
+            if (keysDown['arrowright'] || keysDown['d']) mx = 1;
+            if (keysDown['arrowup'] || keysDown['w']) my = -1;
+            if (keysDown['arrowdown'] || keysDown['s']) my = 1;
+
+            const mag = Math.hypot(mx, my);
+            if (mag > 0.08) {
+                if (mag > 1) { mx /= mag; my /= mag; }
+                const spd = santa.stunTimer > 0 ? currentDiff.speed * 0.45 : currentDiff.speed;
+                santa.x += mx * spd * dt;
+                santa.y += my * spd * dt;
+            }
+            santa.x = Math.max(40, Math.min(width - 40, santa.x));
+            santa.y = Math.max(68, Math.min(height - 230, santa.y));
+
+            // 집(굴뚝) 스크롤
+            const groundY = height - 24;
+            for (const h of houses) {
+                h.x -= currentDiff.scrollSpeed * dt;
+            }
+            if (houses.length > 0 && houses[0].x + houses[0].w < -60) {
+                houses.shift();
+                const lastX = houses[houses.length - 1].x;
+                houses.push(createHouse(lastX + Math.max(210, width / 3.2) + Math.random() * 60));
+            }
+
+            // 먹구름(장애물) 이동 & 충돌
+            for (const c of clouds) {
+                c.x -= c.speed * dt;
+                if (c.x < -80) {
+                    c.x = width + 80;
+                    c.y = 100 + Math.random() * (height * 0.36);
+                }
+                if (Math.hypot(santa.x - c.x, santa.y - c.y) < c.r + 18 && santa.stunTimer <= 0) {
+                    santa.stunTimer = 1.0;
+                    playSound('bump');
+                    popups.push({ x: santa.x, y: santa.y - 30, text: '앗! 눈폭풍!', color: '#fca5a5', life: 1.0 });
+                }
+            }
+
+            // 떨어지는 선물 업데이트 & 굴뚝 명중 판정
+            for (let i = gifts.length - 1; i >= 0; i--) {
+                const g = gifts[i];
+                g.vy += 420 * dt;
+                g.y += g.vy * dt;
+                g.x -= g.vx * dt;
+
+                let hit = false;
+                for (const h of houses) {
+                    if (h.delivered) continue;
+                    const chimX = h.x + h.w * 0.65;
+                    const chimY = groundY - h.h - 24;
+                    if (g.x >= chimX - 16 && g.x <= chimX + h.chimneyW + 16 && g.y >= chimY - 10 && g.y <= chimY + 34) {
+                        h.delivered = true;
+                        delivered++;
+                        hit = true;
+                        playSound('delivered');
+                        popups.push({ x: chimX + h.chimneyW / 2, y: chimY - 16, text: '+1 배달 완료! 🎁', color: '#86efac', life: 1.0 });
+                        updateHUD();
+                        if (delivered >= currentDiff.target) {
+                            showEndModal(true);
+                            return;
+                        }
+                        break;
+                    }
+                }
+
+                if (hit || g.y > height + 30) {
+                    gifts.splice(i, 1);
+                }
+            }
+
+            // 팝업 텍스트
+            for (let i = popups.length - 1; i >= 0; i--) {
+                popups[i].y -= 45 * dt;
+                popups[i].life -= dt * 1.1;
+                if (popups[i].life <= 0) popups.splice(i, 1);
+            }
+        }
+
+        function draw() {
+            // 밤하늘 그라데이션
+            const sky = ctx.createLinearGradient(0, 0, 0, height);
+            sky.addColorStop(0, '#091124');
+            sky.addColorStop(0.6, '#1e293b');
+            sky.addColorStop(1, '#334155');
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, width, height);
+
+            // 달
+            ctx.fillStyle = '#fef9c3';
+            ctx.beginPath();
+            ctx.arc(width - 90, 95, 36, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 별
+            for (const st of stars) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+                ctx.beginPath();
+                ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 집 & 굴뚝
+            const groundY = height - 24;
+            for (const h of houses) {
+                const topY = groundY - h.h;
+                // 굴뚝
+                const chimX = h.x + h.w * 0.65;
+                ctx.fillStyle = h.delivered ? '#4ade80' : '#7f1d1d';
+                ctx.fillRect(chimX, topY - 26, h.chimneyW, h.chimneyH);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(chimX - 4, topY - 30, h.chimneyW + 8, 8);
+
+                // 벽
+                ctx.fillStyle = h.wallColor;
+                ctx.fillRect(h.x, topY, h.w, h.h);
+
+                // 지붕
+                ctx.fillStyle = h.roofColor;
+                ctx.beginPath();
+                ctx.moveTo(h.x - 10, topY);
+                ctx.lineTo(h.x + h.w / 2, topY - 34);
+                ctx.lineTo(h.x + h.w + 10, topY);
+                ctx.closePath();
+                ctx.fill();
+
+                // 창문
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(h.x + 18, topY + 22, 22, 24);
+                ctx.fillRect(h.x + h.w - 40, topY + 22, 22, 24);
+
+                // 배달 완료 표시
+                if (h.delivered) {
+                    ctx.font = '24px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('✨', chimX + h.chimneyW / 2, topY - 40);
+                }
+            }
+
+            // 눈 쌓인 바닥
+            ctx.fillStyle = '#f1f5f9';
+            ctx.fillRect(0, groundY, width, 30);
+
+            // 먹구름(눈폭풍 장애물)
+            for (const c of clouds) {
+                ctx.fillStyle = 'rgba(71, 85, 105, 0.85)';
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+                ctx.arc(c.x - c.r * 0.65, c.y + 8, c.r * 0.72, 0, Math.PI * 2);
+                ctx.arc(c.x + c.r * 0.65, c.y + 8, c.r * 0.72, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.font = '20px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('⚡', c.x, c.y + 8);
+            }
+
+            // 떨어지는 선물
+            for (const g of gifts) {
+                ctx.fillStyle = g.color;
+                ctx.fillRect(g.x - 13, g.y - 13, 26, 26);
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(g.x - 3, g.y - 13, 6, 26);
+                ctx.fillRect(g.x - 13, g.y - 3, 26, 6);
+            }
+
+            // 산타와 썰매
+            ctx.save();
+            ctx.translate(santa.x, santa.y);
+            if (santa.stunTimer > 0 && Math.floor(santa.stunTimer * 10) % 2 === 0) {
+                ctx.globalAlpha = 0.45;
+            }
+            ctx.font = '46px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🎅', -10, -8);
+            ctx.font = '38px sans-serif';
+            ctx.fillText('🛷', 4, 14);
+            ctx.restore();
+
+            // 눈송이
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            for (const s of snowflakes) {
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 팝업 텍스트
+            for (const p of popups) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.font = 'bold 22px "Jua", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 4;
+                ctx.strokeText(p.text, p.x, p.y);
+                ctx.fillStyle = p.color;
+                ctx.fillText(p.text, p.x, p.y);
+                ctx.restore();
+            }
+        }
+
+        function loop(timestamp) {
+            const dt = lastTime ? Math.min(0.05, (timestamp - lastTime) / 1000) : 0.016;
+            lastTime = timestamp;
+            update(dt);
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        window.onload = function() {
+            resize();
+            spawnInitialHouses();
+            requestAnimationFrame(loop);
+        };
+    </script>
+</body>
+</html>

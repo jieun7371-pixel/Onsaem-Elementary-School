@@ -543,16 +543,31 @@
                 }
 
                 return `
-                    <button onclick="handleMoldClick(${idx})" class="mold-slot h-28 sm:h-32 rounded-2xl border-4 ${bgClass} flex flex-col items-center justify-center p-2 relative overflow-hidden">
+                    <button id="mold-btn-${idx}" onclick="handleMoldClick(${idx})" class="mold-slot h-28 sm:h-32 rounded-2xl border-4 ${bgClass} flex flex-col items-center justify-center p-2 relative overflow-hidden cursor-pointer">
                         ${getFishVisual(m)}
                         ${(m.state === 'cooking' || m.state === 'ready' || m.state === 'burnt') ? `
                             <div class="w-4/5 h-2.5 bg-black/40 rounded-full overflow-hidden mt-1.5 border border-white/20">
-                                <div class="cook-bar h-full ${barColor}" style="width:${barWidth}%"></div>
+                                <div id="mold-bar-${idx}" class="cook-bar h-full ${barColor}" style="width:${barWidth}%"></div>
                             </div>
                         ` : ''}
                     </button>
                 `;
             }).join('');
+        }
+
+        // 버튼 DOM을 새로 만들지 않고 게이지 바만 업데이트 (마우스 클릭 끊김 방지)
+        function updateMoldBars() {
+            for (const m of molds) {
+                const bar = document.getElementById(`mold-bar-${m.id}`);
+                if (!bar) continue;
+                if (m.state === 'cooking') {
+                    bar.style.width = `${Math.min(100, m.progress)}%`;
+                    bar.className = 'cook-bar h-full bg-yellow-400';
+                } else if (m.state === 'ready') {
+                    bar.style.width = `${Math.max(0, 100 - m.burnProgress)}%`;
+                    bar.className = `cook-bar h-full ${m.burnProgress > 60 ? 'bg-rose-500' : 'bg-emerald-400'}`;
+                }
+            }
         }
 
         function renderShop() {
@@ -615,31 +630,33 @@
             const dt = lastTime ? Math.min(0.1, (timestamp - lastTime) / 1000) : 0.016;
             lastTime = timestamp;
 
-            let needRender = false;
+            let stateChanged = false;
             for (const m of molds) {
                 if (m.state === 'cooking') {
                     m.progress += m.cookSpeed * dt;
-                    needRender = true;
                     if (m.progress >= 100) {
                         m.progress = 100;
                         m.state = 'ready';
                         m.burnProgress = 0;
+                        stateChanged = true;
                         playSound('ready');
                     }
                 } else if (m.state === 'ready') {
                     m.burnProgress += m.burnSpeed * dt;
-                    needRender = true;
                     if (m.burnProgress >= 100) {
                         m.burnProgress = 100;
                         m.state = 'burnt';
+                        stateChanged = true;
                         playSound('burn');
                         showToast('앗! 붕어빵이 타버렸어요! 🔥', 'text-rose-400');
                     }
                 }
             }
 
-            if (needRender) {
+            if (stateChanged) {
                 renderMolds();
+            } else {
+                updateMoldBars();
             }
 
             requestAnimationFrame(gameLoop);

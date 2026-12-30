@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>눈사람 격파 대작전!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Jua', sans-serif;
+            touch-action: none; /* 터치 시 확대/스크롤 방지 */
+            user-select: none;  /* 텍스트 선택 방지 */
+            -webkit-user-select: none;
+            overflow: hidden;
+            background: linear-gradient(180deg, #1e3a8a 0%, #3b82f6 50%, #dbeafe 100%);
+        }
+
+        /* 캔버스 반응형 설정 */
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 게임 버튼 스타일링 (입체감 및 터치 피드백) */
+        .game-btn {
+            transition: transform 0.1s, box-shadow 0.1s, filter 0.1s;
+            box-shadow: 0 8px 0 rgba(0, 0, 0, 0.25), 0 15px 20px rgba(0, 0, 0, 0.2);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .game-btn:active, .game-btn.pressed {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25), 0 5px 10px rgba(0, 0, 0, 0.2);
+            filter: brightness(0.95);
+        }
+
+        /* 눈뭉치 게이지 링 애니메이션 */
+        .charge-ring {
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+            transition: stroke-dashoffset 0.05s linear;
+        }
+
+        /* 모달 애니메이션 */
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative m-0 p-0">
+
+    <!-- 게임 캔버스 영역 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 상단 HUD (단계, 눈사람 체력, 보유 눈뭉치) -->
+    <div class="absolute top-0 left-0 w-full p-3 sm:p-5 flex flex-col sm:flex-row justify-between items-center pointer-events-none gap-2 z-10">
+        <!-- 단계 표시 -->
+        <div class="bg-white/85 backdrop-blur-md px-5 py-2 rounded-full border-4 border-sky-400 shadow-lg flex items-center gap-2">
+            <span class="text-xl sm:text-2xl text-sky-700" id="stageText">1단계: 초급 눈사람</span>
+        </div>
+
+        <!-- 눈사람 체력 바 -->
+        <div class="w-full max-w-xs sm:max-w-md bg-white/85 backdrop-blur-md p-2 rounded-full border-4 border-rose-400 shadow-lg">
+            <div class="w-full h-5 sm:h-6 bg-gray-200 rounded-full overflow-hidden relative">
+                <div id="hpBar" class="h-full bg-gradient-to-r from-rose-500 to-orange-400 transition-all duration-200 w-full"></div>
+                <span id="hpText" class="absolute inset-0 flex items-center justify-center text-sm sm:text-base text-white drop-shadow-md font-bold">HP 100 / 100</span>
+            </div>
+        </div>
+
+        <!-- 보유 눈뭉치 개수 -->
+        <div class="bg-white/85 backdrop-blur-md px-5 py-2 rounded-full border-4 border-indigo-400 shadow-lg flex items-center gap-2">
+            <span class="text-2xl">⚪</span>
+            <span class="text-xl sm:text-2xl text-indigo-800" id="ammoText">눈뭉치: 0</span>
+        </div>
+    </div>
+
+    <!-- 하단 터치 컨트롤 영역 (갤럭시 터치패드 최적화: 좌/우 끝 배치) -->
+    <div class="absolute bottom-6 sm:bottom-10 left-0 w-full px-6 sm:px-12 flex justify-between items-end pointer-events-none z-20">
+        
+        <!-- 왼쪽 버튼: 눈뭉치 만들기 (길게 누르기) -->
+        <div class="relative pointer-events-auto flex flex-col items-center gap-2">
+            <div id="makeHint" class="text-white text-sm sm:text-base bg-black/40 px-3 py-1 rounded-full backdrop-blur-sm animate-bounce">
+                꾹~ 눌러서 만들기!
+            </div>
+            <button id="makeBtn" class="game-btn relative w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-gradient-to-b from-sky-300 to-blue-500 border-4 border-white flex flex-col items-center justify-center text-white focus:outline-none">
+                <!-- 원형 충전 게이지 SVG -->
+                <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="6"/>
+                    <circle id="chargeCircle" class="charge-ring" cx="50" cy="50" r="46" fill="none" stroke="#fef08a" stroke-width="6" stroke-dasharray="289" stroke-dashoffset="289" stroke-linecap="round"/>
+                </svg>
+                <span class="text-3xl sm:text-4xl mb-1">🤲</span>
+                <span class="text-base sm:text-lg leading-tight drop-shadow">눈뭉치<br>만들기</span>
+            </button>
+        </div>
+
+        <!-- 오른쪽 버튼: 눈뭉치 던지기 -->
+        <div class="relative pointer-events-auto flex flex-col items-center gap-2">
+            <div id="throwHint" class="text-white text-sm sm:text-base bg-black/40 px-3 py-1 rounded-full backdrop-blur-sm opacity-0 transition-opacity">
+                던지세요!
+            </div>
+            <button id="throwBtn" class="game-btn relative w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-gradient-to-b from-rose-400 to-red-600 border-4 border-white flex flex-col items-center justify-center text-white focus:outline-none">
+                <span class="text-3xl sm:text-4xl mb-1">🎯</span>
+                <span class="text-base sm:text-lg leading-tight drop-shadow">눈뭉치<br>던지기</span>
+                <!-- 준비된 눈뭉치 뱃지 -->
+                <span id="ammoBadge" class="absolute -top-2 -right-2 bg-yellow-400 text-gray-900 border-2 border-white w-9 h-9 rounded-full flex items-center justify-center text-lg font-bold shadow-md">0</span>
+            </button>
+        </div>
+
+    </div>
+
+    <!-- 메시지 모달 (시작 / 단계 클리어 / 최종 승리) -->
+    <div id="modalOverlay" class="absolute inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl border-8 border-sky-400 p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl animate-pop">
+            <div id="modalEmoji" class="text-6xl mb-3">⛄</div>
+            <h1 id="modalTitle" class="text-3xl sm:text-4xl text-sky-700 mb-3">눈사람 격파 대작전!</h1>
+            <p id="modalDesc" class="text-gray-600 text-base sm:text-lg mb-6 leading-relaxed">
+                왼쪽 버튼을 <strong>꾹~ 눌러서</strong> 눈뭉치를 만들고,<br>
+                오른쪽 버튼으로 눈사람에게 <strong>던지세요!</strong><br>
+                총 3단계(초급/중급/고급)에 도전하세요!
+            </p>
+            <button id="modalBtn" class="game-btn w-full py-4 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-600 text-white text-2xl border-4 border-white shadow-lg">
+                게임 시작하기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ========================
+        // 1. 오디오 시스템 (Tone.js)
+        // ========================
+        let audioReady = false;
+        let crunchSynth, throwSynth, hitSynth, winSynth;
+
+        function initAudio() {
+            if (audioReady) return;
+            Tone.start();
+            // 눈 뭉치는 소리 (노이즈 필터)
+            crunchSynth = new Tone.NoiseSynth({
+                noise: { type: 'pink' },
+                envelope: { attack: 0.05, decay: 0.15, sustain: 0 }
+            }).toDestination();
+            crunchSynth.volume.value = -12;
+
+            // 던지는 소리 (휙!)
+            throwSynth = new Tone.Synth({
+                oscillator: { type: 'sine' },
+                envelope: { attack: 0.01, decay: 0.2, sustain: 0, release: 0.1 }
+            }).toDestination();
+            throwSynth.volume.value = -8;
+
+            // 맞는 소리 (퍽!)
+            hitSynth = new Tone.MembraneSynth({
+                pitchDecay: 0.05,
+                octaves: 3,
+                envelope: { attack: 0.001, decay: 0.2, sustain: 0 }
+            }).toDestination();
+            hitSynth.volume.value = -4;
+
+            // 승리/클리어 팡파르
+            winSynth = new Tone.PolySynth(Tone.Synth).toDestination();
+            winSynth.volume.value = -8;
+
+            audioReady = true;
+        }
+
+        function playSound(type) {
+            if (!audioReady) return;
+            try {
+                if (type === 'complete') {
+                    crunchSynth.triggerAttackRelease("16n");
+                    throwSynth.triggerAttackRelease("C5", "16n");
+                } else if (type === 'throw') {
+                    throwSynth.triggerAttackRelease("G4", "8n");
+                    throwSynth.frequency.rampTo("C6", 0.15);
+                } else if (type === 'hit') {
+                    hitSynth.triggerAttackRelease("C2", "8n");
+                } else if (type === 'clear') {
+                    winSynth.triggerAttackRelease(["C5", "E5", "G5"], "4n");
+                } else if (type === 'victory') {
+                    const now = Tone.now();
+                    winSynth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "2n", now);
+                }
+            } catch (e) {
+                console.warn('Audio error:', e);
+            }
+        }
+
+        // ========================
+        // 2. 게임 상태 및 난이도 설정
+        // ========================
+        const STAGES = [
+            { level: 1, name: "1단계: 초급 눈사람", maxHp: 60,  damage: 20, speed: 1.8, chargeTime: 700,  hatColor: "#ef4444", scarfColor: "#f59e0b" },
+            { level: 2, name: "2단계: 중급 눈사람", maxHp: 120, damage: 20, speed: 3.5, chargeTime: 850,  hatColor: "#8b5cf6", scarfColor: "#10b981" },
+            { level: 3, name: "3단계: 고급 눈사람", maxHp: 200, damage: 20, speed: 5.5, chargeTime: 1000, hatColor: "#111827", scarfColor: "#ec4899" }
+        ];
+
+        let currentStageIdx = 0;
+        let gameState = 'START'; // START, PLAYING, CLEAR, VICTORY
+        let ammo = 0;
+        let snowmanHp = 0;
+
+        // 눈뭉치 충전(길게 누르기) 상태
+        let isCharging = false;
+        let chargeProgress = 0; // 0.0 ~ 1.0
+        let lastFrameTime = 0;
+
+        // 캔버스 및 오브젝트
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        let snowflakes = [];
+        let flyingSnowballs = [];
+        let particles = [];
+        let floatingTexts = [];
+
+        // 눈사람 객체
+        const snowman = {
+            x: 0,
+            y: 0,
+            dir: 1,
+            scale: 1,
+            hitFlash: 0,
+            wobble: 0
+        };
+
+        // DOM 요소
+        const stageText = document.getElementById('stageText');
+        const hpBar = document.getElementById('hpBar');
+        const hpText = document.getElementById('hpText');
+        const ammoText = document.getElementById('ammoText');
+        const ammoBadge = document.getElementById('ammoBadge');
+        const makeBtn = document.getElementById('makeBtn');
+        const throwBtn = document.getElementById('throwBtn');
+        const chargeCircle = document.getElementById('chargeCircle');
+        const makeHint = document.getElementById('makeHint');
+        const throwHint = document.getElementById('throwHint');
+
+        const modalOverlay = document.getElementById('modalOverlay');
+        const modalEmoji = document.getElementById('modalEmoji');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalDesc = document.getElementById('modalDesc');
+        const modalBtn = document.getElementById('modalBtn');
+
+        // ========================
+        // 3. 리사이즈 및 초기화
+        // ========================
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+
+            // 눈사람 기본 위치 조정
+            if (snowman.x === 0 || snowman.x > width) {
+                snowman.x = width / 2;
+            }
+            snowman.y = height * 0.56;
+            snowman.scale = Math.min(width, height) / 700;
+            snowman.scale = Math.max(0.65, Math.min(1.25, snowman.scale));
+
+            // 배경 눈송이 생성
+            snowflakes = [];
+            for (let i = 0; i < 60; i++) {
+                snowflakes.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    r: Math.random() * 3 + 1.5,
+                    speed: Math.random() * 1.5 + 0.5,
+                    drift: Math.random() * 1 - 0.5
+                });
+            }
+        }
+        window.addEventListener('resize', resize);
+
+        function loadStage(idx) {
+            currentStageIdx = idx;
+            const stage = STAGES[idx];
+            snowmanHp = stage.maxHp;
+            snowman.x = width / 2;
+            snowman.dir = 1;
+            snowman.hitFlash = 0;
+            snowman.wobble = 0;
+            flyingSnowballs = [];
+            particles = [];
+            chargeProgress = 0;
+            isCharging = false;
+            updateChargeUI();
+            updateHUD();
+        }
+
+        function updateHUD() {
+            const stage = STAGES[currentStageIdx];
+            stageText.textContent = stage.name;
+            const hpPct = Math.max(0, (snowmanHp / stage.maxHp) * 100);
+            hpBar.style.width = `${hpPct}%`;
+            hpText.textContent = `HP ${Math.max(0, snowmanHp)} / ${stage.maxHp}`;
+            ammoText.textContent = `눈뭉치: ${ammo}`;
+            ammoBadge.textContent = ammo;
+
+            // 힌트 표시 제어
+            if (ammo === 0) {
+                makeHint.style.opacity = '1';
+                throwHint.style.opacity = '0';
+            } else {
+                makeHint.style.opacity = '0.3';
+                throwHint.style.opacity = '1';
+            }
+        }
+
+        function updateChargeUI() {
+            const circumference = 289; // 2 * Math.PI * 46
+            const offset = circumference - (chargeProgress * circumference);
+            chargeCircle.style.strokeDashoffset = offset;
+        }
+
+        // ========================
+        // 4. 터치 및 마우스 컨트롤
+        // ========================
+        function startCharging(e) {
+            e.preventDefault();
+            if (gameState !== 'PLAYING') return;
+            initAudio();
+            isCharging = true;
+            makeBtn.classList.add('pressed');
+        }
+
+        function stopCharging(e) {
+            if (e) e.preventDefault();
+            isCharging = false;
+            makeBtn.classList.remove('pressed');
+            // 도중에 떼면 게이지가 서서히 줄어들거나 초기화
+            chargeProgress = 0;
+            updateChargeUI();
+        }
+
+        // 왼쪽 버튼: 눈뭉치 만들기 (터치/마우스 모두 지원)
+        makeBtn.addEventListener('touchstart', startCharging, { passive: false });
+        makeBtn.addEventListener('touchend', stopCharging, { passive: false });
+        makeBtn.addEventListener('touchcancel', stopCharging, { passive: false });
+        makeBtn.addEventListener('mousedown', startCharging);
+        window.addEventListener('mouseup', () => {
+            if (isCharging) stopCharging();
+        });
+
+        // 오른쪽 버튼: 눈뭉치 던지기
+        function throwSnowball(e) {
+            e.preventDefault();
+            if (gameState !== 'PLAYING') return;
+            initAudio();
+
+            throwBtn.classList.add('pressed');
+            setTimeout(() => throwBtn.classList.remove('pressed'), 100);
+
+            if (ammo <= 0) {
+                floatingTexts.push({
+                    x: width - 120,
+                    y: height - 160,
+                    text: "눈뭉치를 먼저 만드세요!",
+                    color: "#fde047",
+                    life: 1.0,
+                    vy: -1.5
+                });
+                return;
+            }
+
+            ammo--;
+            updateHUD();
+            playSound('throw');
+
+            // 화면 하단 중앙에서 눈사람의 현재 위치(또는 약간 앞)를 향해 던짐
+            const startX = width * 0.5;
+            const startY = height - 40;
+            const targetX = width * 0.5; // 직선으로 날아가므로 움직이는 눈사람을 타이밍 맞춰야 함!
+            const targetY = snowman.y - (50 * snowman.scale);
+
+            flyingSnowballs.push({
+                x: startX,
+                y: startY,
+                startX: startX,
+                startY: startY,
+                targetX: targetX,
+                targetY: targetY,
+                progress: 0,
+                speed: 2.4 // 날아가는 속도
+            });
+        }
+
+        throwBtn.addEventListener('touchstart', throwSnowball, { passive: false });
+        throwBtn.addEventListener('mousedown', throwSnowball);
+
+        // 모달 버튼 이벤트
+        modalBtn.addEventListener('click', () => {
+            initAudio();
+            if (gameState === 'START') {
+                modalOverlay.classList.add('hidden');
+                ammo = 1; // 시작 시 체험용 1개 지급
+                loadStage(0);
+                gameState = 'PLAYING';
+            } else if (gameState === 'CLEAR') {
+                modalOverlay.classList.add('hidden');
+                loadStage(currentStageIdx + 1);
+                gameState = 'PLAYING';
+            } else if (gameState === 'VICTORY') {
+                modalOverlay.classList.add('hidden');
+                ammo = 1;
+                loadStage(0);
+                gameState = 'PLAYING';
+            }
+        });
+
+        // ========================
+        // 5. 파티클 및 효과
+        // ========================
+        function spawnParticles(x, y, color, count = 15) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 6 + 2;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 2,
+                    r: Math.random() * 6 + 3,
+                    color: color,
+                    life: 1.0
+                });
+            }
+        }
+
+        function checkHit(ball) {
+            // 눈사람의 히트박스 계산 (원형 몸통 기준)
+            const s = snowman.scale;
+            const dx = ball.x - snowman.x;
+            const dy = ball.y - (snowman.y - 45 * s);
+            const hitRadius = 85 * s;
+
+            if (Math.hypot(dx, dy) < hitRadius) {
+                // 명중!
+                const stage = STAGES[currentStageIdx];
+                snowmanHp -= stage.damage;
+                snowman.hitFlash = 1.0;
+                snowman.wobble = 1.0;
+                playSound('hit');
+                spawnParticles(ball.x, ball.y, '#ffffff', 18);
+                spawnParticles(ball.x, ball.y, '#bae6fd', 10);
+
+                floatingTexts.push({
+                    x: snowman.x + (Math.random() * 40 - 20),
+                    y: snowman.y - 120 * s,
+                    text: `-${stage.damage}`,
+                    color: '#ff4d4d',
+                    life: 1.0,
+                    vy: -2.5
+                });
+
+                updateHUD();
+
+                // 눈사람 처치 확인
+                if (snowmanHp <= 0) {
+                    handleStageClear();
+                }
+            } else {
+                // 빗나감
+                spawnParticles(ball.x, ball.y, '#e2e8f0', 8);
+                floatingTexts.push({
+                    x: ball.x,
+                    y: ball.y - 20,
+                    text: "빗나감!",
+                    color: '#cbd5e1',
+                    life: 0.8,
+                    vy: -1.5
+                });
+            }
+        }
+
+        function handleStageClear() {
+            spawnParticles(snowman.x, snowman.y - 50 * snowman.scale, '#ffffff', 45);
+            spawnParticles(snowman.x, snowman.y - 50 * snowman.scale, '#fef08a', 25);
+
+            if (currentStageIdx < STAGES.length - 1) {
+                gameState = 'CLEAR';
+                playSound('clear');
+                modalEmoji.textContent = "🎉";
+                modalTitle.textContent = `${currentStageIdx + 1}단계 클리어!`;
+                modalDesc.innerHTML = `대단해요! 눈사람을 처치했습니다.<br>다음은 <strong>${STAGES[currentStageIdx + 1].name}</strong>입니다!`;
+                modalBtn.textContent = "다음 단계로 도전!";
+                modalOverlay.classList.remove('hidden');
+            } else {
+                gameState = 'VICTORY';
+                playSound('victory');
+                modalEmoji.textContent = "🏆";
+                modalTitle.textContent = "최종 승리!";
+                modalDesc.innerHTML = `축하합니다!<br>초급, 중급, 고급 눈사람을 모두 물리쳤습니다!`;
+                modalBtn.textContent = "처음부터 다시하기";
+                modalOverlay.classList.remove('hidden');
+            }
+        }
+
+        // ========================
+        // 6. 그리기 함수
+        // ========================
+        function drawBackground() {
+            // 하늘 그라데이션 (캔버스 내부)
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+            if (currentStageIdx === 0) {
+                skyGrad.addColorStop(0, '#38bdf8');
+                skyGrad.addColorStop(0.6, '#bae6fd');
+                skyGrad.addColorStop(1, '#f0f9ff');
+            } else if (currentStageIdx === 1) {
+                skyGrad.addColorStop(0, '#3b82f6');
+                skyGrad.addColorStop(0.6, '#93c5fd');
+                skyGrad.addColorStop(1, '#e0f2fe');
+            } else {
+                skyGrad.addColorStop(0, '#1e1b4b');
+                skyGrad.addColorStop(0.6, '#3730a3');
+                skyGrad.addColorStop(1, '#818cf8');
+            }
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // 멀리 있는 산 / 언덕
+            ctx.fillStyle = currentStageIdx === 2 ? '#c7d2fe' : '#e0f2fe';
+            ctx.beginPath();
+            ctx.moveTo(0, height * 0.65);
+            ctx.quadraticCurveTo(width * 0.25, height * 0.5, width * 0.5, height * 0.62);
+            ctx.quadraticCurveTo(width * 0.75, height * 0.48, width, height * 0.64);
+            ctx.lineTo(width, height);
+            ctx.lineTo(0, height);
+            ctx.fill();
+
+            // 앞쪽 눈밭 바닥
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(0, height * 0.68);
+            ctx.quadraticCurveTo(width * 0.5, height * 0.62, width, height * 0.68);
+            ctx.lineTo(width, height);
+            ctx.lineTo(0, height);
+            ctx.fill();
+
+            // 중앙 조준선 표시 (눈뭉치가 날아가는 목표점 힌트)
+            if (gameState === 'PLAYING') {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
+                ctx.lineWidth = 3;
+                ctx.setLineDash([8, 8]);
+                ctx.beginPath();
+                ctx.arc(width * 0.5, snowman.y - 50 * snowman.scale, 30 * snowman.scale, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        function drawSnowman() {
+            const stage = STAGES[currentStageIdx];
+            const s = snowman.scale;
+            ctx.save();
+            ctx.translate(snowman.x, snowman.y);
+
+            // 맞았을 때 흔들림 효과
+            if (snowman.wobble > 0) {
+                const angle = Math.sin(snowman.wobble * 25) * 0.2 * snowman.wobble;
+                ctx.rotate(angle);
+            }
+
+            // 그림자
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+            ctx.beginPath();
+            ctx.ellipse(0, 62 * s, 60 * s, 14 * s, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 팔 (나뭇가지)
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 7 * s;
+            ctx.lineCap = 'round';
+            // 왼팔
+            ctx.beginPath();
+            ctx.moveTo(-40 * s, -35 * s);
+            ctx.lineTo(-85 * s, -65 * s);
+            ctx.moveTo(-68 * s, -53 * s);
+            ctx.lineTo(-75 * s, -75 * s);
+            ctx.stroke();
+            // 오른팔
+            ctx.beginPath();
+            ctx.moveTo(40 * s, -35 * s);
+            ctx.lineTo(85 * s, -65 * s);
+            ctx.moveTo(68 * s, -53 * s);
+            ctx.lineTo(75 * s, -75 * s);
+            ctx.stroke();
+
+            // 아랫몸통
+            ctx.fillStyle = snowman.hitFlash > 0.2 ? '#fecaca' : '#ffffff';
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 3 * s;
+            ctx.beginPath();
+            ctx.arc(0, 15 * s, 52 * s, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 단추
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.arc(0, 0, 5 * s, 0, Math.PI * 2);
+            ctx.arc(0, 20 * s, 5 * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 가운데 몸통(머리)
+            ctx.fillStyle = snowman.hitFlash > 0.2 ? '#fecaca' : '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, -55 * s, 40 * s, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 목도리
+            ctx.fillStyle = stage.scarfColor;
+            ctx.beginPath();
+            ctx.roundRect(-36 * s, -28 * s, 72 * s, 16 * s, 8 * s);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.roundRect(12 * s, -18 * s, 14 * s, 38 * s, 6 * s);
+            ctx.fill();
+
+            // 얼굴 (눈)
+            ctx.fillStyle = '#0f172a';
+            if (snowman.hitFlash > 0.1) {
+                // 맞았을 때 > < 표정
+                ctx.lineWidth = 3 * s;
+                ctx.strokeStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.moveTo(-20 * s, -68 * s); ctx.lineTo(-10 * s, -63 * s); ctx.lineTo(-20 * s, -58 * s);
+                ctx.moveTo(20 * s, -68 * s); ctx.lineTo(10 * s, -63 * s); ctx.lineTo(20 * s, -58 * s);
+                ctx.stroke();
+            } else {
+                ctx.beginPath();
+                ctx.arc(-14 * s, -63 * s, 5 * s, 0, Math.PI * 2);
+                ctx.arc(14 * s, -63 * s, 5 * s, 0, Math.PI * 2);
+                ctx.fill();
+                // 고급 단계는 화난 눈썹!
+                if (currentStageIdx === 2) {
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 3 * s;
+                    ctx.beginPath();
+                    ctx.moveTo(-22 * s, -74 * s); ctx.lineTo(-6 * s, -68 * s);
+                    ctx.moveTo(22 * s, -74 * s); ctx.lineTo(6 * s, -68 * s);
+                    ctx.stroke();
+                }
+            }
+
+            // 당근 코
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.moveTo(0, -56 * s);
+            ctx.lineTo(26 * s, -50 * s);
+            ctx.lineTo(0, -45 * s);
+            ctx.closePath();
+            ctx.fill();
+
+            // 모자
+            ctx.fillStyle = stage.hatColor;
+            ctx.beginPath();
+            ctx.roundRect(-42 * s, -90 * s, 84 * s, 12 * s, 6 * s);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.roundRect(-26 * s, -128 * s, 52 * s, 40 * s, 6 * s);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        // ========================
+        // 7. 메인 게임 루프
+        // ========================
+        function gameLoop(timestamp) {
+            const dt = lastFrameTime ? (timestamp - lastFrameTime) : 16;
+            lastFrameTime = timestamp;
+
+            // 1. 상태 업데이트
+            if (gameState === 'PLAYING') {
+                const stage = STAGES[currentStageIdx];
+
+                // 눈사람 좌우 이동
+                const margin = 90 * snowman.scale;
+                snowman.x += snowman.dir * stage.speed * (dt / 16);
+                if (snowman.x > width - margin) {
+                    snowman.x = width - margin;
+                    snowman.dir = -1;
+                } else if (snowman.x < margin) {
+                    snowman.x = margin;
+                    snowman.dir = 1;
+                }
+
+                // 눈사람 피격 효과 감소
+                if (snowman.hitFlash > 0) snowman.hitFlash = Math.max(0, snowman.hitFlash - dt * 0.005);
+                if (snowman.wobble > 0) snowman.wobble = Math.max(0, snowman.wobble - dt * 0.003);
+
+                // 눈뭉치 길게 누르기 충전 로직
+                if (isCharging) {
+                    chargeProgress += dt / stage.chargeTime;
+                    if (chargeProgress >= 1.0) {
+                        chargeProgress = 0;
+                        ammo++;
+                        playSound('complete');
+                        updateHUD();
+                        floatingTexts.push({
+                            x: 110,
+                            y: height - 180,
+                            text: "+1 완성!",
+                            color: "#38bdf8",
+                            life: 0.9,
+                            vy: -2
+                        });
+                    }
+                    updateChargeUI();
+                }
+
+                // 날아가는 눈뭉치 업데이트
+                for (let i = flyingSnowballs.length - 1; i >= 0; i--) {
+                    const b = flyingSnowballs[i];
+                    b.progress += (dt / 1000) * b.speed;
+                    // 포물선 궤적
+                    b.x = b.startX + (b.targetX - b.startX) * b.progress;
+                    const arcHeight = 140;
+                    const linearY = b.startY + (b.targetY - b.startY) * b.progress;
+                    b.y = linearY - Math.sin(b.progress * Math.PI) * arcHeight;
+
+                    if (b.progress >= 1.0) {
+                        checkHit(b);
+                        flyingSnowballs.splice(i, 1);
+                    }
+                }
+            }
+
+            // 배경 눈송이 업데이트
+            for (const f of snowflakes) {
+                f.y += f.speed;
+                f.x += f.drift;
+                if (f.y > height) { f.y = -5; f.x = Math.random() * width; }
+                if (f.x > width) f.x = 0;
+                if (f.x < 0) f.x = width;
+            }
+
+            // 파티클 업데이트
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.25; // 중력
+                p.life -= dt * 0.002;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            // 플로팅 텍스트 업데이트
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy;
+                ft.life -= dt * 0.0015;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            // 2. 그리기
+            drawBackground();
+
+            // 눈사람 그리기
+            if (gameState !== 'VICTORY' && gameState !== 'CLEAR') {
+                drawSnowman();
+            }
+
+            // 날아가는 눈뭉치 그리기 (원근감 적용)
+            for (const b of flyingSnowballs) {
+                const r = 28 * (1 - b.progress * 0.55);
+                ctx.save();
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 파티클 그리기
+            for (const p of particles) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 배경 눈송이 그리기
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            for (const f of snowflakes) {
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 플로팅 텍스트 그리기
+            for (const ft of floatingTexts) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.life);
+                ctx.font = 'bold 28px "Jua", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 4;
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 초기 실행
+        window.onload = function() {
+            resize();
+            loadStage(0);
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

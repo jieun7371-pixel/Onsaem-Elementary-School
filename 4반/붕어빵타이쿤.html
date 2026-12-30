@@ -83,10 +83,25 @@
     <header class="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 bg-white/90 backdrop-blur-md rounded-2xl border-4 border-amber-500 px-4 py-2.5 shadow-lg mb-3">
         <div class="flex items-center gap-2">
             <span class="text-2xl sm:text-3xl">🐟</span>
-            <h1 class="text-xl sm:text-2xl text-amber-800 tracking-wide">황금 붕어빵 타이쿤</h1>
+            <div>
+                <h1 class="text-xl sm:text-2xl text-amber-800 tracking-wide leading-tight">황금 붕어빵 타이쿤</h1>
+                <div class="text-xs text-amber-700 font-bold" id="stageInfoText">1 / 10단계 · 목표 3마리</div>
+            </div>
         </div>
 
-        <div class="flex items-center gap-2 sm:gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+            <!-- 제한시간 -->
+            <div class="bg-rose-100 border-2 border-rose-400 rounded-full px-3 py-1 flex items-center gap-1 shadow-inner">
+                <span class="text-base">⏱️</span>
+                <span id="timerText" class="text-base sm:text-lg text-rose-700 font-bold">60초</span>
+            </div>
+
+            <!-- 황금 붕어빵 남은 횟수 -->
+            <div class="bg-yellow-100 border-2 border-yellow-400 rounded-full px-3 py-1 flex items-center gap-1 shadow-inner">
+                <span class="text-base">👑</span>
+                <span id="goldLeftText" class="text-sm sm:text-base text-amber-900 font-bold">황금 6/6</span>
+            </div>
+
             <!-- 보유 금액 -->
             <div class="bg-amber-100 border-2 border-amber-400 rounded-full px-3 sm:px-4 py-1 flex items-center gap-1.5 shadow-inner">
                 <span class="text-lg">💰</span>
@@ -95,7 +110,7 @@
 
             <!-- 도감 & 상점 버튼 -->
             <button id="openShopBtn" class="bg-gradient-to-b from-orange-400 to-orange-600 hover:from-orange-300 hover:to-orange-500 text-white px-3 sm:px-4 py-1.5 rounded-full border-2 border-white shadow-md text-sm sm:text-base active:scale-95 transition">
-                🛒 상점/도감 (<span id="dexCount">1/5</span>)
+                🛒 상점/스킬 (<span id="dexCount">1/6</span>)
             </button>
         </div>
     </header>
@@ -168,12 +183,26 @@
             <div class="text-6xl mb-2 gold-glow">👑🐟</div>
             <h2 class="text-2xl sm:text-3xl text-amber-900 mb-2">도감 완성 축하!</h2>
             <p class="text-amber-800 text-base sm:text-lg mb-5 leading-relaxed">
-                모든 붕어빵을 모아<br>
-                <strong class="text-yellow-700 text-xl">전설의 황금 붕어빵</strong>이 해금되었습니다!<br>
+                전설의 <strong class="text-yellow-700 text-xl">황금 붕어빵</strong> 재료를 획득했습니다!<br>
+                전체 10단계 동안 <strong>딱 6번</strong>만 랜덤으로 판매할 수 있으며,<br>
                 한 마리에 <strong>5,000원</strong>에 팔 수 있어요!
             </p>
             <button id="closeGoldBtn" class="w-full py-3 rounded-2xl bg-gradient-to-r from-yellow-400 to-amber-500 text-white text-xl border-4 border-white shadow-lg active:scale-95 transition">
                 신나게 구우러 가기!
+            </button>
+        </div>
+    </div>
+
+    <!-- 단계 클리어 / 시간 초과 / 최종 승리 모달 -->
+    <div id="stageModal" class="hidden fixed inset-0 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-white border-8 border-amber-400 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl animate-bounce-in">
+            <div id="stageModalEmoji" class="text-6xl mb-2">🎉</div>
+            <h2 id="stageModalTitle" class="text-2xl sm:text-3xl text-amber-900 mb-2">1단계 클리어!</h2>
+            <p id="stageModalDesc" class="text-amber-800 text-base sm:text-lg mb-5 leading-relaxed">
+                다음 단계로 넘어갑니다!
+            </p>
+            <button id="stageModalBtn" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-white text-xl border-4 border-white shadow-lg active:scale-95 transition">
+                다음 단계 시작!
             </button>
         </div>
     </div>
@@ -242,7 +271,7 @@
             { id: 'pizza', name: '피자 붕어빵', short: '피자', emoji: '🍕', price: 1500, cost: 3500, color: '#ea580c', unlocked: false, desc: '치즈와 토마토 소스가 듬뿍!' },
             { id: 'raspberry', name: '산딸기 붕어빵', short: '산딸기', emoji: '🫐', price: 2100, cost: 5500, color: '#be185d', unlocked: false, desc: '상큼달콤한 특제 산딸기 잼' },
             { id: 'sweetpotato', name: '고구마 붕어빵', short: '고구마', emoji: '🍠', price: 2800, cost: 8000, color: '#9333ea', unlocked: false, desc: '꿀 떨어지는 노란 고구마 무스' },
-            { id: 'golden', name: '황금 붕어빵', short: '황금', emoji: '👑', price: 5000, cost: 0, color: '#ca8a04', unlocked: false, isSpecial: true, desc: '도감 완성 시 해금되는 전설의 붕어빵!' }
+            { id: 'golden', name: '황금 붕어빵', short: '황금', emoji: '👑', price: 5000, cost: 15000, color: '#ca8a04', unlocked: false, isSpecial: true, desc: '최고가 재료! 전 단계 통틀어 딱 6번 판매 가능' }
         ];
 
         const CUSTOMER_EMOJIS = ['🧒', '👩', '👨', '👵', '👴', '👧', '🧑', '👩‍🎓', '🧑‍💼'];
@@ -253,6 +282,21 @@
         let selectedFlavorId = 'redbean';
         let lastTime = 0;
         let goldCelebrated = false;
+
+        // 단계(1~10) / 제한시간 / 스킬 / 황금 붕어빵 제한
+        const MAX_STAGE = 10;
+        let currentStage = 1;
+        let stageServed = 0;
+        let stageTarget = 3;
+        let timeLeft = 60;
+        let isPaused = false;
+
+        let goldenSoldCount = 0;
+        const MAX_GOLDEN_SOLD = 6;
+
+        let speedLevel = 0;
+        const MAX_SPEED_LEVEL = 5;
+        const SPEED_UPGRADE_COSTS = [2000, 3500, 5500, 8000, 11000];
 
         // 6개의 붕어빵 틀 상태
         // state: 'empty' | 'batter' | 'cooking' | 'ready' | 'burnt'
@@ -273,6 +317,9 @@
         const moneyText = document.getElementById('moneyText');
         const servedText = document.getElementById('servedText');
         const dexCount = document.getElementById('dexCount');
+        const stageInfoText = document.getElementById('stageInfoText');
+        const timerText = document.getElementById('timerText');
+        const goldLeftText = document.getElementById('goldLeftText');
         const customerArea = document.getElementById('customerArea');
         const grillArea = document.getElementById('grillArea');
         const ingredientBar = document.getElementById('ingredientBar');
@@ -282,31 +329,112 @@
         const shopList = document.getElementById('shopList');
         const dexBanner = document.getElementById('dexBanner');
         const goldModal = document.getElementById('goldModal');
+        const stageModal = document.getElementById('stageModal');
+        const stageModalEmoji = document.getElementById('stageModalEmoji');
+        const stageModalTitle = document.getElementById('stageModalTitle');
+        const stageModalDesc = document.getElementById('stageModalDesc');
+        const stageModalBtn = document.getElementById('stageModalBtn');
 
+        // ==========================================
+        // 유틸리티 함수 (재료 조회 / 토스트 / 클릭 처리)
+        // ==========================================
         function getFlavor(id) {
-            return FLAVORS.find(f => f.id === id);
+            return FLAVORS.find(f => f.id === id) || FLAVORS[0];
         }
 
-        function getUnlockedFlavors(includeGold = true) {
-            return FLAVORS.filter(f => f.unlocked && (includeGold || !f.isSpecial));
+        function getUnlockedFlavors(includeGolden = true) {
+            return FLAVORS.filter(f => f.unlocked && (includeGolden || !f.isSpecial));
         }
 
-        function showToast(text, colorClass = 'text-yellow-300') {
+        function showToast(text, colorClass = 'text-amber-200') {
             const el = document.createElement('div');
-            el.className = `float-text absolute left-1/2 top-1/2 -translate-x-1/2 text-xl sm:text-2xl font-bold drop-shadow-[0_2px_2px_rgba(0,0,0,0.85)] whitespace-nowrap ${colorClass}`;
+            el.className = `float-text absolute left-1/2 top-1/2 -translate-x-1/2 text-lg sm:text-xl font-bold drop-shadow-md ${colorClass} z-20 whitespace-nowrap`;
             el.textContent = text;
             toastArea.appendChild(el);
             setTimeout(() => el.remove(), 900);
         }
 
+        function renderIngredients() {
+            const unlocked = FLAVORS.filter(f => f.unlocked);
+            ingredientBar.innerHTML = unlocked.map(f => {
+                const isActive = f.id === selectedFlavorId;
+                return `
+                    <button type="button" onclick="selectIngredient('${f.id}')" class="ing-btn ${isActive ? 'active ring-4 ring-amber-500 border-amber-500 bg-amber-100' : 'border-amber-200 bg-white'} shrink-0 px-3 sm:px-4 py-2 rounded-2xl border-2 flex items-center gap-1.5 text-sm sm:text-base transition">
+                        <span class="text-xl">${f.emoji}</span>
+                        <span>${f.short}</span>
+                        <span class="text-xs text-amber-700">(${f.price.toLocaleString()}원)</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        window.selectIngredient = function(id) {
+            initAudio();
+            selectedFlavorId = id;
+            updateHUD();
+            renderIngredients();
+        };
+
+        window.handleMoldClick = function(idx) {
+            initAudio();
+            if (isPaused) return;
+            const mold = molds[idx];
+            if (!mold) return;
+
+            if (mold.state === 'empty') {
+                mold.state = 'batter';
+                mold.progress = 0;
+                mold.burnProgress = 0;
+                playSound('pour');
+                renderMolds();
+            } else if (mold.state === 'batter') {
+                mold.state = 'cooking';
+                mold.flavorId = selectedFlavorId;
+                mold.progress = 0;
+                mold.burnProgress = 0;
+                playSound('fill');
+                renderMolds();
+            } else if (mold.state === 'ready') {
+                sellToCustomer(idx);
+            } else if (mold.state === 'burnt') {
+                mold.state = 'empty';
+                mold.flavorId = null;
+                mold.progress = 0;
+                mold.burnProgress = 0;
+                playSound('trash');
+                showToast('탄 붕어빵을 버렸어요!', 'text-gray-200');
+                renderMolds();
+            }
+        };
+
         // ==========================================
         // 3. 손님 생성 및 판매 로직
         // ==========================================
         function spawnCustomer(slotIdx) {
-            const available = getUnlockedFlavors(true);
-            const randomFlavor = available[Math.floor(Math.random() * available.length)];
+            // 황금 붕어빵이 해금되었고 6번 미만 판매 시에만 랜덤 등장 가능
+            const canSpawnGold = goldenSoldCount < MAX_GOLDEN_SOLD;
+            let available = getUnlockedFlavors(canSpawnGold);
+            if (available.length === 0) available = [FLAVORS[0]];
+
+            let randomFlavor = available[Math.floor(Math.random() * available.length)];
+            // 황금 붕어빵은 더 희소하게 랜덤 등장 (약 35% 확률로 유지)
+            if (randomFlavor.isSpecial && Math.random() > 0.35 && available.length > 1) {
+                const normals = available.filter(f => !f.isSpecial);
+                randomFlavor = normals[Math.floor(Math.random() * normals.length)];
+            }
+
             const emoji = CUSTOMER_EMOJIS[Math.floor(Math.random() * CUSTOMER_EMOJIS.length)];
-            const wantCount = Math.random() < 0.35 ? 2 : 1; // 35% 확률로 2마리 주문
+            // 단계가 올라갈수록 주문 마리 수(난이도) 증가
+            let wantCount = 1;
+            if (randomFlavor.isSpecial) {
+                wantCount = 1;
+            } else if (currentStage >= 7) {
+                wantCount = Math.random() < 0.55 ? 3 : 2;
+            } else if (currentStage >= 4) {
+                wantCount = Math.random() < 0.5 ? 2 : 1;
+            } else if (currentStage >= 2) {
+                wantCount = Math.random() < 0.3 ? 2 : 1;
+            }
 
             customers[slotIdx] = {
                 emoji,
@@ -321,6 +449,12 @@
             const mold = molds[moldIdx];
             if (mold.state !== 'ready') return false;
 
+            const flavor = getFlavor(mold.flavorId);
+            if (flavor.isSpecial && goldenSoldCount >= MAX_GOLDEN_SOLD) {
+                showToast('황금 붕어빵 6번 판매 완료!', 'text-amber-200');
+                return false;
+            }
+
             // 해당 붕어빵을 원하는 손님 찾기
             const custIdx = customers.findIndex(c => c && c.flavorId === mold.flavorId && c.got < c.want);
             if (custIdx === -1) {
@@ -328,11 +462,17 @@
                 return false;
             }
 
-            const flavor = getFlavor(mold.flavorId);
             const cust = customers[custIdx];
             cust.got++;
             money += flavor.price;
             servedCount++;
+            stageServed++;
+            if (flavor.isSpecial) {
+                goldenSoldCount++;
+                if (goldenSoldCount >= MAX_GOLDEN_SOLD) {
+                    showToast('👑 황금 붕어빵 6번 한정 판매 완료!', 'text-yellow-200');
+                }
+            }
 
             playSound('sell');
             showToast(`+${flavor.price.toLocaleString()}원! (${flavor.short})`, flavor.isSpecial ? 'text-yellow-200' : 'text-emerald-300');
@@ -353,46 +493,88 @@
 
             updateHUD();
             renderMolds();
+
+            // 단계 목표 달성 시 다음 단계로 이동
+            if (stageServed >= stageTarget) {
+                handleStageClear();
+            }
             return true;
         }
 
-        // ==========================================
-        // 4. 붕어빵 틀 상호작용
-        // ==========================================
-        function handleMoldClick(idx) {
-            initAudio();
-            const mold = molds[idx];
-
-            if (mold.state === 'empty') {
-                // 1단계: 반죽 붓기
-                mold.state = 'batter';
-                playSound('pour');
-                renderMolds();
-            } else if (mold.state === 'batter') {
-                // 2단계: 선택된 속재료 넣기 -> 굽기 시작
-                const flavor = getFlavor(selectedFlavorId);
-                if (!flavor || !flavor.unlocked) return;
-                mold.flavorId = flavor.id;
-                mold.state = 'cooking';
-                mold.progress = 0;
-                mold.burnProgress = 0;
-                playSound('fill');
-                renderMolds();
-            } else if (mold.state === 'cooking') {
-                showToast('아직 익는 중이에요! 🔥', 'text-amber-200');
-            } else if (mold.state === 'ready') {
-                // 손님에게 판매
-                sellToCustomer(idx);
-            } else if (mold.state === 'burnt') {
-                // 탄 붕어빵 버리기
-                mold.state = 'empty';
-                mold.flavorId = null;
-                mold.progress = 0;
-                mold.burnProgress = 0;
-                playSound('trash');
-                showToast('탄 붕어빵을 버렸어요!', 'text-gray-200');
-                renderMolds();
+        function handleStageClear() {
+            isPaused = true;
+            playSound('unlock');
+            if (currentStage >= MAX_STAGE) {
+                stageModalEmoji.textContent = '🏆';
+                stageModalTitle.textContent = '10단계 완전 정복!';
+                stageModalDesc.innerHTML = `축하합니다!<br>총 <strong>${servedCount}마리</strong>의 붕어빵을 판매하고<br>전설의 장인이 되셨습니다!`;
+                stageModalBtn.textContent = '1단계부터 다시하기';
+                stageModalBtn.onclick = () => restartGame();
+            } else {
+                stageModalEmoji.textContent = '🎉';
+                stageModalTitle.textContent = `${currentStage}단계 클리어!`;
+                stageModalDesc.innerHTML = `목표 판매량을 달성했어요!<br>다음 <strong>${currentStage + 1}단계</strong>에서는 주문이 더 어려워집니다.`;
+                stageModalBtn.textContent = `${currentStage + 1}단계 시작하기`;
+                stageModalBtn.onclick = () => startStage(currentStage + 1);
             }
+            stageModal.classList.remove('hidden');
+        }
+
+        function handleStageFail() {
+            isPaused = true;
+            playSound('burn');
+            stageModalEmoji.textContent = '⏰';
+            stageModalTitle.textContent = '시간 초과!';
+            stageModalDesc.innerHTML = `<strong>${currentStage}단계</strong> 제한시간이 끝났습니다.<br>현재 판매량: <strong>${stageServed} / ${stageTarget}마리</strong>`;
+            stageModalBtn.textContent = '이 단계 다시 도전하기';
+            stageModalBtn.onclick = () => startStage(currentStage);
+            stageModal.classList.remove('hidden');
+        }
+
+        function startStage(num) {
+            currentStage = num;
+            stageServed = 0;
+            stageTarget = 3 + (num - 1) * 2; // 1단계 3마리 -> 10단계 21마리
+            timeLeft = 60;
+            isPaused = false;
+            stageModal.classList.add('hidden');
+            for (const m of molds) {
+                m.state = 'empty';
+                m.flavorId = null;
+                m.progress = 0;
+                m.burnProgress = 0;
+            }
+            for (let i = 0; i < 3; i++) spawnCustomer(i);
+            updateHUD();
+            renderMolds();
+        }
+
+        function restartGame() {
+            money = 0;
+            servedCount = 0;
+            goldenSoldCount = 0;
+            speedLevel = 0;
+            FLAVORS.forEach(f => f.unlocked = f.id === 'redbean');
+            selectedFlavorId = 'redbean';
+            goldCelebrated = false;
+            renderIngredients();
+            startStage(1);
+        }
+
+        function buySpeedSkill() {
+            initAudio();
+            if (speedLevel >= MAX_SPEED_LEVEL) return;
+            const cost = SPEED_UPGRADE_COSTS[speedLevel];
+            if (money < cost) {
+                showToast('코인이 부족해요! 😥', 'text-rose-300');
+                return;
+            }
+            money -= cost;
+            speedLevel++;
+            playSound('unlock');
+            showToast(`⚡ 빠르게 굽기 Lv.${speedLevel} 달성!`, 'text-sky-300');
+            updateHUD();
+            renderShop();
         }
 
         // ==========================================
@@ -401,7 +583,7 @@
         function buyFlavor(flavorId) {
             initAudio();
             const flavor = getFlavor(flavorId);
-            if (!flavor || flavor.unlocked || flavor.isSpecial) return;
+            if (!flavor || flavor.unlocked) return;
 
             if (money < flavor.cost) {
                 showToast('돈이 부족해요! 😥', 'text-rose-300');
@@ -413,14 +595,8 @@
             selectedFlavorId = flavor.id;
             playSound('unlock');
 
-            // 일반 5종 모두 해금되었는지 체크 -> 황금 붕어빵 해금!
-            const normalFlavors = FLAVORS.filter(f => !f.isSpecial);
-            const allUnlocked = normalFlavors.every(f => f.unlocked);
-            if (allUnlocked && !goldCelebrated) {
+            if (flavor.isSpecial && !goldCelebrated) {
                 goldCelebrated = true;
-                const gold = getFlavor('golden');
-                gold.unlocked = true;
-                selectedFlavorId = 'golden';
                 shopModal.classList.add('hidden');
                 goldModal.classList.remove('hidden');
             }
@@ -435,9 +611,12 @@
         // ==========================================
         function updateHUD() {
             moneyText.textContent = `${money.toLocaleString()}원`;
-            servedText.textContent = `판매: ${servedCount}마리`;
-            const normalCount = FLAVORS.filter(f => !f.isSpecial && f.unlocked).length;
-            dexCount.textContent = `${normalCount}/5`;
+            servedText.textContent = `판매: ${stageServed}/${stageTarget}마리`;
+            const unlockedCount = FLAVORS.filter(f => f.unlocked).length;
+            dexCount.textContent = `${unlockedCount}/${FLAVORS.length}`;
+            stageInfoText.textContent = `${currentStage} / ${MAX_STAGE}단계 · 목표 ${stageTarget}마리`;
+            timerText.textContent = `${Math.max(0, Math.ceil(timeLeft))}초`;
+            goldLeftText.textContent = `황금 ${Math.max(0, MAX_GOLDEN_SOLD - goldenSoldCount)}/${MAX_GOLDEN_SOLD}`;
             const sel = getFlavor(selectedFlavorId);
             selectedIngName.textContent = sel ? sel.name : '팥';
         }
@@ -463,27 +642,28 @@
             }).join('');
         }
 
-        function renderIngredients() {
-            ingredientBar.innerHTML = FLAVORS.filter(f => f.unlocked).map(f => {
-                const isActive = f.id === selectedFlavorId;
-                return `
-                    <button onclick="selectFlavor('${f.id}')" class="ing-btn shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border-2 transition ${isActive ? 'active border-amber-600 bg-amber-100 ring-2 ring-amber-400' : 'border-amber-200 bg-white hover:bg-amber-50'}">
-                        <span class="text-xl">${f.emoji}</span>
-                        <div class="text-left leading-tight">
-                            <div class="text-sm sm:text-base text-amber-950">${f.short}</div>
-                            <div class="text-[11px] text-amber-700">${f.price.toLocaleString()}원</div>
-                        </div>
-                    </button>
-                `;
-            }).join('');
+        function createFishSVG(bodyColor, strokeColor, eyeColor, detailColor, isGolden = false) {
+            return `
+                <svg viewBox="0 0 120 72" class="w-20 h-12 sm:w-24 sm:h-14 drop-shadow ${isGolden ? 'gold-glow' : ''}">
+                    <!-- 꼬리 지느러미 -->
+                    <path d="M90 36 L114 14 Q118 36 114 58 Z" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="3" stroke-linejoin="round"/>
+                    <!-- 등/배 지느러미 -->
+                    <path d="M40 16 Q56 2 74 18" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="3"/>
+                    <path d="M44 56 Q58 68 72 54" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="3"/>
+                    <!-- 몸통 -->
+                    <path d="M10 36 Q24 10 60 12 Q84 14 96 36 Q84 58 60 60 Q24 62 10 36 Z" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="3.5"/>
+                    <!-- 아가미 & 비늘 격자 -->
+                    <path d="M36 18 Q44 36 36 54" fill="none" stroke="${detailColor}" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M52 24 Q60 36 52 48 M64 22 Q72 36 64 50 M76 26 Q82 36 76 46" fill="none" stroke="${detailColor}" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+                    <path d="M46 32 L82 32 M48 42 L80 42" fill="none" stroke="${detailColor}" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
+                    <!-- 눈 -->
+                    <circle cx="25" cy="31" r="4" fill="${eyeColor}"/>
+                    <circle cx="24" cy="30" r="1.2" fill="#ffffff"/>
+                    <!-- 입 -->
+                    <path d="M11 36 Q16 38 18 35" fill="none" stroke="${strokeColor}" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>
+            `;
         }
-
-        window.selectFlavor = function(id) {
-            initAudio();
-            selectedFlavorId = id;
-            updateHUD();
-            renderIngredients();
-        };
 
         function getFishVisual(mold) {
             if (mold.state === 'empty') {
@@ -491,28 +671,31 @@
             }
             if (mold.state === 'batter') {
                 return `
-                    <div class="text-4xl sm:text-5xl opacity-90">🥣</div>
-                    <div class="text-amber-100 text-xs sm:text-sm mt-1">재료 넣기 클릭!</div>
+                    ${createFishSVG('#fef3c7', '#d97706', '#92400e', '#fde68a')}
+                    <div class="text-amber-100 text-xs sm:text-sm mt-0.5">속재료 넣기 클릭!</div>
                 `;
             }
             const f = getFlavor(mold.flavorId);
             if (mold.state === 'cooking') {
                 return `
-                    <div class="text-4xl sm:text-5xl filter saturate-75 brightness-110">🐟</div>
+                    ${createFishSVG('#fbbf24', '#b45309', '#451a03', '#d97706')}
                     <div class="text-xs text-amber-200 mt-0.5">${f.emoji} ${f.short} 굽는 중</div>
                 `;
             }
             if (mold.state === 'ready') {
+                const body = f.isSpecial ? '#facc15' : '#d97706';
+                const stroke = f.isSpecial ? '#fef08a' : '#78350f';
+                const detail = f.isSpecial ? '#fef9c3' : '#92400e';
                 return `
-                    <div class="text-4xl sm:text-5xl ${f.isSpecial ? 'gold-glow' : ''}">🐟</div>
+                    ${createFishSVG(body, stroke, '#1c1917', detail, f.isSpecial)}
                     <div class="text-xs sm:text-sm font-bold ${f.isSpecial ? 'text-yellow-200' : 'text-amber-200'} mt-0.5">✨ ${f.short} 완성! 클릭</div>
                 `;
             }
             if (mold.state === 'burnt') {
                 return `
-                    <div class="relative">
-                        <span class="smoke absolute -top-4 left-1/2 -translate-x-1/2 text-lg">💨</span>
-                        <div class="text-4xl sm:text-5xl filter brightness-0 opacity-90">🐟</div>
+                    <div class="relative flex justify-center">
+                        <span class="smoke absolute -top-3 left-1/2 -translate-x-1/2 text-lg">💨</span>
+                        ${createFishSVG('#292524', '#0c0a09', '#7f1d1d', '#44403c')}
                     </div>
                     <div class="text-xs text-rose-300 font-bold mt-0.5">탔어요! 클릭해서 버리기</div>
                 `;
@@ -571,14 +754,28 @@
         }
 
         function renderShop() {
-            const normalUnlocked = FLAVORS.filter(f => !f.isSpecial && f.unlocked).length;
-            if (normalUnlocked === 5) {
-                dexBanner.innerHTML = '🎉 <strong>도감 완성!</strong> 이제 <strong>황금 붕어빵(5,000원)</strong>을 팔 수 있어요!';
-            } else {
-                dexBanner.innerHTML = `도감 진행도: <strong>${normalUnlocked} / 5</strong> — 모두 모으면 <strong>황금 붕어빵</strong> 해금!`;
-            }
+            const unlockedCount = FLAVORS.filter(f => f.unlocked).length;
+            dexBanner.innerHTML = `도감 진행도: <strong>${unlockedCount} / ${FLAVORS.length}</strong> · 황금 붕어빵 남은 판매 횟수: <strong>${Math.max(0, MAX_GOLDEN_SOLD - goldenSoldCount)}/${MAX_GOLDEN_SOLD}번</strong>`;
 
-            shopList.innerHTML = FLAVORS.map(f => {
+            const speedCost = SPEED_UPGRADE_COSTS[speedLevel];
+            const canBuySpeed = speedLevel < MAX_SPEED_LEVEL && money >= speedCost;
+            const speedCard = `
+                <div class="flex items-center justify-between bg-sky-50 border-2 border-sky-400 rounded-2xl p-3 gap-2">
+                    <div class="flex items-center gap-3">
+                        <span class="text-3xl">⚡</span>
+                        <div>
+                            <div class="text-base sm:text-lg text-sky-950">빠르게 굽기 스킬 <span class="text-xs bg-sky-200 text-sky-900 px-2 py-0.5 rounded-full">Lv.${speedLevel}/${MAX_SPEED_LEVEL}</span></div>
+                            <div class="text-xs text-sky-800">굽기 속도가 레벨당 +25% 빨라집니다!</div>
+                        </div>
+                    </div>
+                    ${speedLevel >= MAX_SPEED_LEVEL
+                        ? `<span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-3 py-1.5 rounded-xl">MAX</span>`
+                        : `<button onclick="buySpeedSkill()" class="shrink-0 px-3.5 py-2 rounded-xl text-sm sm:text-base text-white shadow transition ${canBuySpeed ? 'bg-gradient-to-b from-sky-400 to-blue-600 hover:brightness-105 active:scale-95' : 'bg-gray-300 text-gray-500 cursor-not-allowed'}">${speedCost.toLocaleString()}원</button>`
+                    }
+                </div>
+            `;
+
+            shopList.innerHTML = speedCard + FLAVORS.map(f => {
                 if (f.unlocked) {
                     return `
                         <div class="flex items-center justify-between bg-white border-2 ${f.isSpecial ? 'border-yellow-400' : 'border-emerald-300'} rounded-2xl p-3">
@@ -592,24 +789,11 @@
                         </div>
                     `;
                 }
-                if (f.isSpecial) {
-                    return `
-                        <div class="flex items-center justify-between bg-yellow-50/80 border-2 border-dashed border-yellow-400 rounded-2xl p-3 opacity-80">
-                            <div class="flex items-center gap-3">
-                                <span class="text-3xl">❓</span>
-                                <div>
-                                    <div class="text-base sm:text-lg text-amber-900">황금 붕어빵</div>
-                                    <div class="text-xs text-amber-700">일반 붕어빵 5종 도감 완성 시 자동 해금!</div>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                }
                 const canBuy = money >= f.cost;
                 return `
-                    <div class="flex items-center justify-between bg-white border-2 border-amber-200 rounded-2xl p-3 gap-2">
+                    <div class="flex items-center justify-between bg-white border-2 ${f.isSpecial ? 'border-yellow-400 bg-yellow-50/70' : 'border-amber-200'} rounded-2xl p-3 gap-2">
                         <div class="flex items-center gap-3">
-                            <span class="text-3xl">${f.emoji}</span>
+                            <span class="text-3xl ${f.isSpecial ? 'gold-glow' : ''}">${f.emoji}</span>
                             <div>
                                 <div class="text-base sm:text-lg text-amber-950">${f.name}</div>
                                 <div class="text-xs text-gray-500">${f.desc} · 판매가 <strong>${f.price.toLocaleString()}원</strong></div>
@@ -624,39 +808,49 @@
         }
 
         // ==========================================
-        // 7. 게임 루프 (굽기 & 타기 타이머)
+        // 7. 게임 루프 (굽기 & 타기 타이머 + 제한시간)
         // ==========================================
         function gameLoop(timestamp) {
             const dt = lastTime ? Math.min(0.1, (timestamp - lastTime) / 1000) : 0.016;
             lastTime = timestamp;
 
-            let stateChanged = false;
-            for (const m of molds) {
-                if (m.state === 'cooking') {
-                    m.progress += m.cookSpeed * dt;
-                    if (m.progress >= 100) {
-                        m.progress = 100;
-                        m.state = 'ready';
-                        m.burnProgress = 0;
-                        stateChanged = true;
-                        playSound('ready');
-                    }
-                } else if (m.state === 'ready') {
-                    m.burnProgress += m.burnSpeed * dt;
-                    if (m.burnProgress >= 100) {
-                        m.burnProgress = 100;
-                        m.state = 'burnt';
-                        stateChanged = true;
-                        playSound('burn');
-                        showToast('앗! 붕어빵이 타버렸어요! 🔥', 'text-rose-400');
+            if (!isPaused) {
+                timeLeft -= dt;
+                timerText.textContent = `${Math.max(0, Math.ceil(timeLeft))}초`;
+                if (timeLeft <= 0) {
+                    timeLeft = 0;
+                    handleStageFail();
+                }
+
+                const speedMultiplier = 1 + speedLevel * 0.25;
+                let stateChanged = false;
+                for (const m of molds) {
+                    if (m.state === 'cooking') {
+                        m.progress += m.cookSpeed * speedMultiplier * dt;
+                        if (m.progress >= 100) {
+                            m.progress = 100;
+                            m.state = 'ready';
+                            m.burnProgress = 0;
+                            stateChanged = true;
+                            playSound('ready');
+                        }
+                    } else if (m.state === 'ready') {
+                        m.burnProgress += m.burnSpeed * dt;
+                        if (m.burnProgress >= 100) {
+                            m.burnProgress = 100;
+                            m.state = 'burnt';
+                            stateChanged = true;
+                            playSound('burn');
+                            showToast('앗! 붕어빵이 타버렸어요! 🔥', 'text-rose-400');
+                        }
                     }
                 }
-            }
 
-            if (stateChanged) {
-                renderMolds();
-            } else {
-                updateMoldBars();
+                if (stateChanged) {
+                    renderMolds();
+                } else {
+                    updateMoldBars();
+                }
             }
 
             requestAnimationFrame(gameLoop);
@@ -696,10 +890,8 @@
 
         // 초기 실행
         window.onload = function() {
-            updateHUD();
             renderIngredients();
-            renderMolds();
-            for (let i = 0; i < 3; i++) spawnCustomer(i);
+            startStage(1);
             requestAnimationFrame(gameLoop);
         };
     </script>

@@ -1,728 +1,127 @@
-<!DOCTYPE html>
-<html lang="ko">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>에그 하이스트 - 계란 훔치기</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Tone.js 효과음 -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-    <style>
-        body {
-            font-family: 'Noto Sans KR', sans-serif;
-            touch-action: manipulation;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-        .font-jua {
-            font-family: 'Jua', sans-serif;
-        }
-        @keyframes pulseGlow {
-            0%, 100% { box-shadow: 0 0 12px rgba(250, 204, 21, 0.5); }
-            50% { box-shadow: 0 0 26px rgba(250, 204, 21, 0.95); }
-        }
-        @keyframes floatSlow {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-6px); }
-        }
-        @keyframes bossAlertShake {
-            0%, 100% { transform: translateX(0); }
-            25% { transform: translateX(-6px); }
-            75% { transform: translateX(6px); }
-        }
-        @keyframes hatchWobble {
-            0%, 100% { transform: rotate(0deg) scale(1); }
-            20% { transform: rotate(-14deg) scale(1.06); }
-            40% { transform: rotate(14deg) scale(1.08); }
-            60% { transform: rotate(-10deg) scale(1.1); }
-            80% { transform: rotate(10deg) scale(1.12); }
-        }
-        .egg-glow {
-            animation: pulseGlow 1.8s infinite ease-in-out;
-        }
-        .float-slow {
-            animation: floatSlow 2.2s infinite ease-in-out;
-        }
-        .boss-angry {
-            animation: bossAlertShake 0.25s infinite;
-        }
-        .hatching {
-            animation: hatchWobble 0.6s ease-in-out infinite;
-        }
-        .btn-game {
-            transition: transform 0.08s ease, box-shadow 0.08s ease;
-        }
-        .btn-game:active {
-            transform: translateY(3px);
-            box-shadow: 0 1px 0 rgba(0,0,0,0.2) !important;
-        }
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    </style>
-</head>
-<body class="bg-slate-900 min-h-screen flex items-center justify-center p-2 sm:p-4 text-slate-100">
+<script>
+// ===== 추가 기능: 캐릭터 · 지역 · 좋은 알/나쁜 알 =====
+const REGIONS = [
+    // 이름, 보스, 배경, 점수조건, 수면배율, 경고시간, 나쁜알 수, 냄새 진하기, 벌금
+    { name: '🐥농장', boss: '👨‍🌾', bg: '#3f6212', need: 0,    sleep: 1,    warn: 0.85, bad: 1, clue: 1,    fine: 10 },
+    { name: '🌲숲',   boss: '🐻',   bg: '#064e3b', need: 100,  sleep: 0.85, warn: 0.75, bad: 1, clue: 0.8,  fine: 25 },
+    { name: '❄️동굴', boss: '⛄',   bg: '#0c4a6e', need: 350,  sleep: 0.72, warn: 0.65, bad: 1, clue: 0.6,  fine: 60 },
+    { name: '🌋화산', boss: '👹',   bg: '#7f1d1d', need: 1000, sleep: 0.6,  warn: 0.55, bad: 2, clue: 0.45, fine: 150 },
+    { name: '🏰용성', boss: '🐲',   bg: '#3b0764', need: 2500, sleep: 0.5,  warn: 0.48, bad: 2, clue: 0.35, fine: 350 }
+];
+let nest = [], pick = 1;
+const region = () => REGIONS[state.region || 0];
 
-    <!-- 메인 컨테이너 -->
-    <div id="app" class="w-full max-w-md bg-slate-800 rounded-3xl shadow-2xl border-4 border-slate-700 overflow-hidden flex flex-col min-h-[680px] max-h-[95vh] relative">
+// 화면에 지역 버튼과 캐릭터 추가
+const panel = document.getElementById('tab-steal');
+panel.style.overflowY = 'auto';
+const mapBar = document.createElement('div');
+mapBar.className = 'grid grid-cols-5 gap-1';
+panel.prepend(mapBar);
+const eggCard = document.getElementById('target-egg-card');
+const track = document.createElement('div');
+track.className = 'relative w-full h-20 z-20';
+track.innerHTML = '<div id="hero" style="position:absolute;transform:translateX(-50%);transition:all .1s linear;font-size:40px;white-space:nowrap">🥷</div>';
+eggCard.parentElement.after(track);
 
-        <!-- 상단 HUD -->
-        <header class="bg-slate-900/90 px-4 py-3 border-b-2 border-slate-700 flex items-center justify-between">
-            <div>
-                <div class="flex items-center gap-1.5">
-                    <span class="font-jua text-xl text-amber-400 tracking-wide">🥚 에그 하이스트</span>
-                </div>
-                <div class="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
-                    <span>점수 <b id="hud-score" class="text-emerald-400">0</b></span>
-                    <span>·</span>
-                    <span>초당 <b id="hud-cps" class="text-sky-400">0</b>원</span>
-                </div>
-            </div>
-            <div class="flex items-center gap-2">
-                <div class="bg-slate-800 border-2 border-amber-500/70 rounded-full px-3 py-1 flex items-center gap-1 shadow-inner">
-                    <span class="text-sm">💰</span>
-                    <span id="hud-gold" class="font-bold text-amber-300 text-sm">0</span>
-                </div>
-                <button id="sound-btn" class="w-8 h-8 rounded-full bg-slate-800 border border-slate-600 flex items-center justify-center text-sm">🔊</button>
-            </div>
-        </header>
+function moveHero() {
+    const hero = document.getElementById('hero');
+    const t = stealProgress < 50 ? stealProgress / 50 : (100 - stealProgress) / 50; // 갔다가 돌아오기
+    const goal = [20, 50, 80][pick];
+    hero.style.left = (50 + (goal - 50) * t) + '%';
+    hero.style.top = (30 - 40 * t) + 'px';
+    hero.textContent = stealProgress >= 50 ? '🥷🥚' : '🥷';
+}
 
-        <!-- 탭 메뉴 -->
-        <nav class="grid grid-cols-4 bg-slate-900/60 border-b border-slate-700 p-1.5 gap-1">
-            <button data-tab="steal" class="tab-btn font-jua py-1.5 rounded-xl text-sm bg-amber-500 text-slate-900 shadow">훔치기</button>
-            <button data-tab="hatch" class="tab-btn font-jua py-1.5 rounded-xl text-sm text-slate-300 hover:bg-slate-700 relative">
-                부화소
-                <span id="egg-badge" class="hidden absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-sans font-bold">0</span>
-            </button>
-            <button data-tab="dex" class="tab-btn font-jua py-1.5 rounded-xl text-sm text-slate-300 hover:bg-slate-700">도감</button>
-            <button data-tab="shop" class="tab-btn font-jua py-1.5 rounded-xl text-sm text-slate-300 hover:bg-slate-700">강화</button>
-        </nav>
-
-        <!-- 1. 훔치기 (Steal) 화면 -->
-        <section id="tab-steal" class="tab-panel flex-1 flex flex-col p-3 gap-2">
-            <!-- 상태 안내 배너 -->
-            <div id="boss-status-bar" class="bg-emerald-900/60 border-2 border-emerald-500/60 rounded-2xl px-3 py-2 flex items-center justify-between transition-colors">
-                <div class="flex items-center gap-2">
-                    <span id="boss-state-icon" class="text-xl">😴</span>
-                    <div>
-                        <div id="boss-state-text" class="font-jua text-sm text-emerald-300">보스가 잠들어 있어요!</div>
-                        <div id="boss-state-sub" class="text-[11px] text-slate-300">지금 버튼을 길게 눌러 알을 훔치세요!</div>
-                    </div>
-                </div>
-                <div id="boss-timer-badge" class="font-jua text-lg text-amber-300 bg-slate-900/70 px-2.5 py-0.5 rounded-xl">3.0s</div>
-            </div>
-
-            <!-- 게임 스테이지 -->
-            <div class="relative flex-1 min-h-[300px] bg-gradient-to-b from-slate-950 via-indigo-950/60 to-amber-950/40 rounded-2xl border-2 border-slate-700 overflow-hidden flex flex-col justify-between p-4">
-                <!-- 배경 보스 영역 -->
-                <div class="flex flex-col items-center relative z-10">
-                    <div id="boss-avatar" class="text-6xl drop-shadow-lg transition-transform duration-200">👹</div>
-                    <div class="text-xs font-bold text-slate-400 mt-1">보스 가디언</div>
-                    <!-- 경고 시선 레이저 -->
-                    <div id="boss-vision" class="hidden absolute top-14 w-48 h-56 bg-rose-500/25 border-x-2 border-rose-500/50 rounded-b-full pointer-events-none"></div>
-                </div>
-
-                <!-- 둥지 & 현재 타겟 알 -->
-                <div class="flex flex-col items-center z-10 my-2">
-                    <div id="target-egg-card" class="flex flex-col items-center">
-                        <div id="target-egg-tier" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-200 mb-1">일반 등급</div>
-                        <div id="target-egg-emoji" class="text-6xl float-slow cursor-pointer drop-shadow-xl">🥚</div>
-                        <div class="text-xs text-amber-300 font-bold mt-1" id="target-egg-score">+10점</div>
-                    </div>
-                    <button id="reroll-egg-btn" class="mt-1 text-[11px] bg-slate-800/90 hover:bg-slate-700 border border-slate-600 px-2.5 py-1 rounded-full text-slate-300">
-                        🔄 다른 알 탐색 (15💰)
-                    </button>
-                </div>
-
-                <!-- 플레이어 진행 게이지 -->
-                <div class="w-full z-10">
-                    <div class="flex justify-between text-xs font-bold mb-1">
-                        <span id="steal-phase-label" class="text-sky-300">알을 향해 잠입 중...</span>
-                        <span id="steal-progress-text" class="text-amber-300">0%</span>
-                    </div>
-                    <div class="h-4 bg-slate-900 rounded-full border border-slate-600 overflow-hidden p-0.5">
-                        <div id="steal-progress-bar" class="h-full bg-gradient-to-r from-sky-400 to-amber-400 rounded-full transition-all duration-75" style="width: 0%"></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 조작 버튼 -->
-            <div class="flex flex-col gap-2">
-                <button id="steal-hold-btn"
-                    class="btn-game w-full py-4 rounded-2xl bg-gradient-to-b from-amber-400 to-amber-500 text-slate-900 font-jua text-xl shadow-[0_5px_0_#b45309] flex items-center justify-center gap-2 select-none">
-                    <span>🤏</span>
-                    <span>길게 눌러서 훔치기!</span>
-                </button>
-                <div class="text-center text-[11px] text-slate-400">
-                    Tip: 보스가 깨어나면(<span class="text-rose-400 font-bold">눈 번쩍!</span>) 즉시 손을 떼세요! (키보드 Space도 가능)
-                </div>
-            </div>
-        </section>
-
-        <!-- 2. 부화소 (Hatch) 화면 -->
-        <section id="tab-hatch" class="tab-panel hidden flex-1 flex flex-col p-4 overflow-y-auto no-scrollbar">
-            <div class="flex justify-between items-center mb-3">
-                <h2 class="font-jua text-lg text-amber-300">🐣 훔친 알 부화소</h2>
-                <span class="text-xs text-slate-400">보유 알: <b id="inv-egg-count" class="text-white">0</b>개</span>
-            </div>
-            <div id="egg-inventory" class="grid grid-cols-2 gap-3">
-                <!-- JS 렌더링 -->
-            </div>
-            <div id="empty-eggs" class="flex-1 flex flex-col items-center justify-center text-slate-500 py-12">
-                <span class="text-5xl mb-2">🪹</span>
-                <p class="text-sm font-bold">보유한 알이 없어요!</p>
-                <p class="text-xs mt-1">[훔치기] 탭에서 보스의 알을 가져오세요.</p>
-            </div>
-        </section>
-
-        <!-- 3. 도감 & 농장 (Dex) 화면 -->
-        <section id="tab-dex" class="tab-panel hidden flex-1 flex flex-col p-4 overflow-y-auto no-scrollbar">
-            <div class="flex justify-between items-center mb-3">
-                <h2 class="font-jua text-lg text-amber-300">📖 동물 & 드래곤 도감</h2>
-                <span class="text-xs text-slate-400">수집 <b id="dex-progress" class="text-emerald-400">0/8</b></span>
-            </div>
-            <div id="dex-grid" class="grid grid-cols-2 gap-2.5">
-                <!-- JS 렌더링 -->
-            </div>
-        </section>
-
-        <!-- 4. 강화 상점 (Shop) 화면 -->
-        <section id="tab-shop" class="tab-panel hidden flex-1 flex flex-col p-4 overflow-y-auto no-scrollbar">
-            <h2 class="font-jua text-lg text-amber-300 mb-3">⚡ 도둑 능력 강화</h2>
-            <div id="shop-list" class="flex flex-col gap-3">
-                <!-- JS 렌더링 -->
-            </div>
-            <div class="mt-auto pt-4">
-                <button id="reset-game-btn" class="w-full py-2 rounded-xl border border-rose-500/40 text-rose-400 text-xs font-bold hover:bg-rose-950/50">
-                    ↺ 게임 기록 초기화
-                </button>
-            </div>
-        </section>
-
-        <!-- 결과/부화 모달 (alert 대체) -->
-        <div id="modal-overlay" class="hidden absolute inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div class="bg-slate-800 border-4 border-amber-400 rounded-3xl p-5 w-full max-w-xs text-center shadow-2xl">
-                <div id="modal-emoji" class="text-6xl mb-2">🎉</div>
-                <div id="modal-badge" class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 mb-1">알림</div>
-                <h3 id="modal-title" class="font-jua text-2xl text-white mb-2">축하합니다!</h3>
-                <p id="modal-desc" class="text-sm text-slate-300 leading-relaxed mb-4"></p>
-                <button id="modal-close-btn" class="btn-game w-full py-2.5 rounded-xl bg-amber-500 text-slate-900 font-jua text-lg shadow-[0_3px_0_#b45309]">확인</button>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        /**
-         * 알 등급 정의
-         */
-        const EGG_TIERS = {
-            common: { id: 'common', name: '일반 알', emoji: '🥚', color: 'bg-slate-600 text-slate-100', border: 'border-slate-500', score: 10, baseWeight: 50, dragonChance: 0.01 },
-            rare:   { id: 'rare',   name: '희귀 알', emoji: '🪺', color: 'bg-sky-600 text-white', border: 'border-sky-400', score: 35, baseWeight: 28, dragonChance: 0.05 },
-            epic:   { id: 'epic',   name: '영웅 알', emoji: '🔮', color: 'bg-purple-600 text-white', border: 'border-purple-400', score: 90, baseWeight: 14, dragonChance: 0.14 },
-            legend: { id: 'legend', name: '전설 알', emoji: '🌟', color: 'bg-amber-500 text-slate-900', border: 'border-amber-300', score: 250, baseWeight: 6, dragonChance: 0.30 },
-            mythic: { id: 'mythic', name: '신화 알', emoji: '🔥', color: 'bg-rose-600 text-white', border: 'border-rose-400', score: 700, baseWeight: 2, dragonChance: 0.65 }
+function drawNest() {
+    eggCard.className = 'grid grid-cols-3 gap-2 w-full text-center';
+    eggCard.innerHTML = '';
+    nest.forEach((egg, i) => {
+        const t = EGG_TIERS[egg.tier];
+        const b = document.createElement('button');
+        b.className = 'rounded-xl p-1 border-2 ' + (i === pick ? 'border-amber-300 bg-white/10' : 'border-transparent');
+        b.innerHTML = `<div class="text-[10px] font-bold rounded-full ${t.color}">${t.name}</div>
+            <div class="text-4xl">${t.emoji}</div>
+            <div style="height:20px;opacity:${egg.bad ? region().clue : 0}">💨</div>`;
+        b.onclick = () => {
+            if (isHolding) return;
+            pick = i;
+            currentTargetTier = egg.tier;
+            stealProgress = 0;
+            updateStealProgressUI();
+            drawNest();
         };
+        eggCard.appendChild(b);
+    });
+}
 
-        /**
-         * 부화 가능한 동물 & 환상의 드래곤 목록
-         */
-        const CREATURES = [
-            { id: 'chick',   name: '삐약이',     emoji: '🐥', tier: 'common', cps: 2,   desc: '귀엽고 성실하게 동전을 줍는 아기 병아리' },
-            { id: 'rabbit',  name: '황금 토끼',  emoji: '🐇', tier: 'rare',   cps: 6,   desc: '빠르게 뛰며 행운을 물어오는 토끼' },
-            { id: 'fox',     name: '불꽃 여우',  emoji: '🦊', tier: 'rare',   cps: 10,  desc: '영리하게 보물을 찾아내는 여우' },
-            { id: 'tiger',   name: '백호',       emoji: '🐯', tier: 'epic',   cps: 22,  desc: '용맹한 기운으로 많은 돈을 버는 영수' },
-            { id: 'unicorn', name: '유니콘',     emoji: '🦄', tier: 'epic',   cps: 38,  desc: '무지개 빛 마력을 품은 신비한 동물' },
-            { id: 'phoenix', name: '불사조',     emoji: '🦅', tier: 'legend', cps: 75,  desc: '불꽃 속에서 다시 태어나는 전설의 새' },
-            { id: 'wyvern',  name: '바다 드래곤', emoji: '🐉', tier: 'legend', cps: 130, desc: '파도를 다스리는 강력한 드래곤' },
-            { id: 'dragon',  name: '환상의 드래곤', emoji: '🐲', tier: 'mythic', cps: 320, desc: '세상에 단 하나뿐인 전설 속 최고의 환상수!' }
-        ];
+// 새 둥지: 좋은 알과 나쁜 알 섞기
+renderTargetEgg = function () {
+    nest = [0, 1, 2].map(i => ({ tier: rollEggTier(), bad: i < region().bad }));
+    nest.sort(() => Math.random() - 0.5);
+    pick = 1;
+    currentTargetTier = nest[pick].tier;
+    drawNest();
+};
 
-        /**
-         * 게임 상태
-         */
-        let state = {
-            gold: 50,
-            score: 0,
-            eggs: [],          // 보유한 알 등급 id 배열
-            pets: {},          // { creatureId: count }
-            upgrades: {
-                speed: 1,      // 훔치는 속도
-                luck: 1,       // 좋은 알 확률
-                sleep: 1       // 보스 수면 시간 보너스
-            },
-            soundOn: true
-        };
+// 어려운 지역일수록 좋은 알도 더 잘 나옴
+const baseRoll = rollEggTier;
+rollEggTier = function () {
+    const luck = state.upgrades.luck;
+    state.upgrades.luck = luck + (state.region || 0);
+    const tier = baseRoll();
+    state.upgrades.luck = luck;
+    return tier;
+};
 
-        // 훔치기 미니게임 실시간 변수
-        let currentTargetTier = 'common';
-        let stealProgress = 0;       // 0 ~ 100
-        let isHolding = false;
-        let bossState = 'sleep';     // 'sleep' | 'warn' | 'awake'
-        let bossTimer = 3.0;
-        let tickInterval = null;
-        let incomeInterval = null;
+const baseBoss = setBossState;
+setBossState = function (s) {
+    baseBoss(s);
+    if (s === 'sleep') bossTimer *= region().sleep;
+    if (s === 'warn') bossTimer = region().warn;
+    if (s === 'awake') document.getElementById('boss-avatar').textContent = region().boss;
+};
 
-        /**
-         * 효과음 (Tone.js)
-         */
-        let synth = null;
-        function playSound(type) {
-            if (!state.soundOn) return;
-            try {
-                if (Tone.context.state !== 'running') Tone.start();
-                if (!synth) synth = new Tone.PolySynth(Tone.Synth).toDestination();
-                const now = Tone.now();
-                if (type === 'click') synth.triggerAttackRelease('C5', '0.05', now);
-                else if (type === 'steal') {
-                    synth.triggerAttackRelease('E5', '0.08', now);
-                    synth.triggerAttackRelease('G5', '0.08', now + 0.08);
-                    synth.triggerAttackRelease('C6', '0.15', now + 0.16);
-                } else if (type === 'caught') {
-                    synth.triggerAttackRelease('C3', '0.2', now);
-                    synth.triggerAttackRelease('G2', '0.3', now + 0.15);
-                } else if (type === 'hatch') {
-                    synth.triggerAttackRelease('G4', '0.08', now);
-                    synth.triggerAttackRelease('B4', '0.08', now + 0.08);
-                    synth.triggerAttackRelease('D5', '0.08', now + 0.16);
-                    synth.triggerAttackRelease('G5', '0.25', now + 0.24);
-                } else if (type === 'dragon') {
-                    synth.triggerAttackRelease('C4', '0.15', now);
-                    synth.triggerAttackRelease('E4', '0.15', now + 0.12);
-                    synth.triggerAttackRelease('G4', '0.15', now + 0.24);
-                    synth.triggerAttackRelease('C5', '0.15', now + 0.36);
-                    synth.triggerAttackRelease('E5', '0.4', now + 0.48);
-                }
-            } catch (e) {}
-        }
+const baseProgress = updateStealProgressUI;
+updateStealProgressUI = function () { baseProgress(); moveHero(); };
 
-        /**
-         * 초당 수익 계산
-         */
-        function getCPS() {
-            let total = 0;
-            CREATURES.forEach(c => {
-                total += (state.pets[c.id] || 0) * c.cps;
-            });
-            return total;
-        }
+const baseComplete = completeSteal;
+completeSteal = function () {
+    if (!nest[pick].bad) return baseComplete();
+    isHolding = false;
+    stealProgress = 0;
+    const fine = region().fine;
+    state.gold = Math.max(0, state.gold - fine);
+    playSound('caught');
+    showModal('🤢', '썩은 알이었어요!', `💨 냄새나는 알은 나쁜 알!<br>골드 <b>-${fine}</b>`, '꽝');
+    renderTargetEgg();
+    updateStealProgressUI();
+    updateUI();
+};
 
-        /**
-         * 행운 업그레이드 반영 랜덤 알 등급 뽑기
-         */
-        function rollEggTier() {
-            const luckBonus = (state.upgrades.luck - 1) * 0.22;
-            const weights = {
-                common: Math.max(12, EGG_TIERS.common.baseWeight - luckBonus * 30),
-                rare:   EGG_TIERS.rare.baseWeight + luckBonus * 8,
-                epic:   EGG_TIERS.epic.baseWeight + luckBonus * 10,
-                legend: EGG_TIERS.legend.baseWeight + luckBonus * 7,
-                mythic: EGG_TIERS.mythic.baseWeight + luckBonus * 5
-            };
-            const sum = Object.values(weights).reduce((a, b) => a + b, 0);
-            let r = Math.random() * sum;
-            for (const [tier, w] of Object.entries(weights)) {
-                r -= w;
-                if (r <= 0) return tier;
-            }
-            return 'common';
-        }
-
-        /**
-         * 타겟 알 UI 갱신
-         */
-        function renderTargetEgg() {
-            const t = EGG_TIERS[currentTargetTier];
-            const tierEl = document.getElementById('target-egg-tier');
-            tierEl.textContent = t.name;
-            tierEl.className = `text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1 ${t.color}`;
-
-            const emojiEl = document.getElementById('target-egg-emoji');
-            emojiEl.textContent = t.emoji;
-            emojiEl.className = `text-6xl float-slow cursor-pointer drop-shadow-xl ${t.id === 'legend' || t.id === 'mythic' ? 'egg-glow rounded-full p-2' : ''}`;
-
-            document.getElementById('target-egg-score').textContent = `훔치면 +${t.score}점`;
-        }
-
-        /**
-         * 보스 상태 전환 및 루프
-         */
-        function setBossState(newState) {
-            bossState = newState;
-            const bar = document.getElementById('boss-status-bar');
-            const icon = document.getElementById('boss-state-icon');
-            const text = document.getElementById('boss-state-text');
-            const sub = document.getElementById('boss-state-sub');
-            const avatar = document.getElementById('boss-avatar');
-            const vision = document.getElementById('boss-vision');
-
-            if (newState === 'sleep') {
-                bossTimer = 2.4 + Math.random() * 1.8 + (state.upgrades.sleep - 1) * 0.45;
-                bar.className = 'bg-emerald-900/60 border-2 border-emerald-500/60 rounded-2xl px-3 py-2 flex items-center justify-between transition-colors';
-                icon.textContent = '😴';
-                text.textContent = '보스가 잠들어 있어요!';
-                text.className = 'font-jua text-sm text-emerald-300';
-                sub.textContent = '지금 버튼을 길게 눌러 알을 훔치세요!';
-                avatar.textContent = '😴';
-                avatar.classList.remove('boss-angry');
-                vision.classList.add('hidden');
-            } else if (newState === 'warn') {
-                bossTimer = 0.85;
-                bar.className = 'bg-amber-900/70 border-2 border-amber-400 rounded-2xl px-3 py-2 flex items-center justify-between transition-colors';
-                icon.textContent = '⚠️';
-                text.textContent = '보스가 뒤척이고 있어요!';
-                text.className = 'font-jua text-sm text-amber-300';
-                sub.textContent = '곧 깨어납니다! 손 뗄 준비하세요!';
-                avatar.textContent = '😒';
-                vision.classList.add('hidden');
-            } else {
-                bossTimer = 1.6 + Math.random() * 1.0;
-                bar.className = 'bg-rose-900/70 border-2 border-rose-500 rounded-2xl px-3 py-2 flex items-center justify-between transition-colors';
-                icon.textContent = '👀';
-                text.textContent = '보스가 깨어났어요! 움직이지 마세요!';
-                text.className = 'font-jua text-sm text-rose-300';
-                sub.textContent = '지금 움직이면 들켜서 알을 놓쳐요!';
-                avatar.textContent = '👹';
-                avatar.classList.add('boss-angry');
-                vision.classList.remove('hidden');
-            }
-        }
-
-        function startStealLoop() {
-            if (tickInterval) clearInterval(tickInterval);
-            tickInterval = setInterval(() => {
-                // 훔치기 탭이 활성화되어 있을 때만 진행
-                if (document.getElementById('tab-steal').classList.contains('hidden')) return;
-
-                bossTimer -= 0.1;
-                document.getElementById('boss-timer-badge').textContent = `${Math.max(0, bossTimer).toFixed(1)}s`;
-
-                if (bossTimer <= 0) {
-                    if (bossState === 'sleep') setBossState('warn');
-                    else if (bossState === 'warn') setBossState('awake');
-                    else setBossState('sleep');
-                }
-
-                // 플레이어가 누르고 있을 때
-                if (isHolding) {
-                    if (bossState === 'awake') {
-                        // 들킴!
-                        isHolding = false;
-                        stealProgress = 0;
-                        playSound('caught');
-                        showModal('👹', '보스에게 들켰어요!', '보스가 눈을 떴을 때 움직여서 알을 놓쳤습니다.<br>다시 조심해서 도전하세요!', '실패');
-                        updateStealProgressUI();
-                        setBossState('sleep');
-                    } else {
-                        const speedPerTick = 2.6 + (state.upgrades.speed - 1) * 0.65;
-                        stealProgress = Math.min(100, stealProgress + speedPerTick);
-                        updateStealProgressUI();
-                        if (stealProgress >= 100) {
-                            completeSteal();
-                        }
-                    }
-                }
-            }, 100);
-        }
-
-        function updateStealProgressUI() {
-            const p = Math.round(stealProgress);
-            document.getElementById('steal-progress-bar').style.width = `${p}%`;
-            document.getElementById('steal-progress-text').textContent = `${p}%`;
-            document.getElementById('steal-phase-label').textContent =
-                p === 0 ? '알을 향해 잠입 중...' : p < 50 ? '조심조심 다가가는 중...' : '거의 다 훔쳤다! 탈출 중!';
-        }
-
-        function completeSteal() {
+const baseUI = updateUI;
+updateUI = function () {
+    state.region = state.region || 0;
+    state.unlocked = state.unlocked || 0;
+    while (REGIONS[state.unlocked + 1] && state.score >= REGIONS[state.unlocked + 1].need) state.unlocked++;
+    baseUI();
+    mapBar.innerHTML = '';
+    REGIONS.forEach((r, i) => {
+        const open = i <= state.unlocked;
+        const b = document.createElement('button');
+        b.className = 'font-jua text-xs py-1 rounded-lg ' + (i === state.region ? 'bg-amber-500 text-slate-900' : 'bg-slate-700');
+        b.innerHTML = open ? r.name : `🔒<br>${r.need}점`;
+        b.onclick = () => {
+            if (!open || i === state.region) return;
+            state.region = i;
             isHolding = false;
             stealProgress = 0;
-            const tierObj = EGG_TIERS[currentTargetTier];
-            state.eggs.push(currentTargetTier);
-            state.score += tierObj.score;
-            state.gold += Math.round(tierObj.score * 0.5);
-            playSound('steal');
-
-            showModal(
-                tierObj.emoji,
-                `${tierObj.name} 훔치기 성공!`,
-                `점수 <b>+${tierObj.score}</b> 획득!<br>[부화소] 탭에서 알을 깨워 어떤 동물이 나오는지 확인해 보세요!`,
-                tierObj.name
-            );
-
-            currentTargetTier = rollEggTier();
-            renderTargetEgg();
-            updateStealProgressUI();
-            updateUI();
-        }
-
-        /**
-         * 부화 로직
-         */
-        function hatchEgg(index) {
-            const tierId = state.eggs[index];
-            const tierObj = EGG_TIERS[tierId];
-            state.eggs.splice(index, 1);
-
-            // 환상의 드래곤 확률 체크
-            let creature = null;
-            if (Math.random() < tierObj.dragonChance) {
-                creature = CREATURES.find(c => c.id === 'dragon');
-            } else {
-                const pool = CREATURES.filter(c => {
-                    if (tierId === 'common') return ['chick', 'rabbit'].includes(c.id);
-                    if (tierId === 'rare')   return ['rabbit', 'fox', 'tiger'].includes(c.id);
-                    if (tierId === 'epic')   return ['fox', 'tiger', 'unicorn'].includes(c.id);
-                    if (tierId === 'legend') return ['unicorn', 'phoenix', 'wyvern'].includes(c.id);
-                    return ['phoenix', 'wyvern', 'dragon'].includes(c.id);
-                });
-                creature = pool[Math.floor(Math.random() * pool.length)];
-            }
-
-            state.pets[creature.id] = (state.pets[creature.id] || 0) + 1;
-            const bonusGold = creature.cps * 12;
-            state.gold += bonusGold;
-
-            if (creature.id === 'dragon') {
-                playSound('dragon');
-                state.score += 1000;
-            } else {
-                playSound('hatch');
-            }
-
-            showModal(
-                creature.emoji,
-                creature.id === 'dragon' ? '환상의 드래곤 탄생!' : `${creature.name} 부화!`,
-                `${creature.desc}<br><br>초당 수익: <b class="text-sky-400">+${creature.cps}원/초</b><br>부화 보너스: <b class="text-amber-300">+${bonusGold}💰</b>`,
-                EGG_TIERS[creature.tier].name
-            );
-            updateUI();
-        }
-
-        /**
-         * 탭별 렌더링
-         */
-        function renderHatchTab() {
-            const container = document.getElementById('egg-inventory');
-            const empty = document.getElementById('empty-eggs');
-            document.getElementById('inv-egg-count').textContent = state.eggs.length;
-
-            if (state.eggs.length === 0) {
-                container.innerHTML = '';
-                empty.classList.remove('hidden');
-                return;
-            }
-            empty.classList.add('hidden');
-            container.innerHTML = '';
-            state.eggs.forEach((tierId, idx) => {
-                const t = EGG_TIERS[tierId];
-                const card = document.createElement('div');
-                card.className = `bg-slate-900/80 border-2 ${t.border} rounded-2xl p-3 flex flex-col items-center`;
-                card.innerHTML = `
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${t.color} mb-1">${t.name}</span>
-                    <div class="text-5xl my-1">${t.emoji}</div>
-                    <div class="text-[10px] text-amber-300 mb-2">드래곤 확률 ${Math.round(t.dragonChance * 100)}%</div>
-                    <button class="btn-game w-full py-1.5 rounded-xl bg-amber-500 text-slate-900 font-jua text-sm shadow-[0_3px_0_#b45309]">부화하기</button>
-                `;
-                card.querySelector('button').onclick = () => hatchEgg(idx);
-                container.appendChild(card);
-            });
-        }
-
-        function renderDexTab() {
-            const grid = document.getElementById('dex-grid');
-            grid.innerHTML = '';
-            let discovered = 0;
-            CREATURES.forEach(c => {
-                const count = state.pets[c.id] || 0;
-                if (count > 0) discovered++;
-                const t = EGG_TIERS[c.tier];
-                const card = document.createElement('div');
-                card.className = `rounded-2xl p-3 border-2 flex flex-col items-center text-center ${
-                    count > 0 ? `bg-slate-900/80 ${t.border}` : 'bg-slate-900/40 border-slate-700 opacity-60'
-                }`;
-                card.innerHTML = `
-                    <div class="text-4xl mb-1">${count > 0 ? c.emoji : '❓'}</div>
-                    <div class="font-jua text-sm ${count > 0 ? 'text-white' : 'text-slate-500'}">${count > 0 ? c.name : '미발견'}</div>
-                    <div class="text-[10px] font-bold ${count > 0 ? 'text-sky-400' : 'text-slate-500'} mt-0.5">${count > 0 ? `+${c.cps}/초 · ${count}마리` : t.name}</div>
-                `;
-                grid.appendChild(card);
-            });
-            document.getElementById('dex-progress').textContent = `${discovered}/${CREATURES.length}`;
-        }
-
-        function renderShopTab() {
-            const list = document.getElementById('shop-list');
-            const items = [
-                { key: 'speed', icon: '🏃', name: '잠입 속도 증가', desc: '알을 더 빠르게 훔쳐 탈출합니다.', baseCost: 40 },
-                { key: 'luck',  icon: '🍀', name: '행운의 후각',   desc: '영웅·전설·신화 알 등장 확률 증가!', baseCost: 60 },
-                { key: 'sleep', icon: '💤', name: '수면 방해 기술', desc: '보스가 더 오래 잠들어 있습니다.', baseCost: 50 }
-            ];
-            list.innerHTML = '';
-            items.forEach(item => {
-                const lv = state.upgrades[item.key];
-                const cost = Math.round(item.baseCost * Math.pow(1.65, lv - 1));
-                const card = document.createElement('div');
-                card.className = 'bg-slate-900/80 border-2 border-slate-700 rounded-2xl p-3 flex items-center justify-between gap-2';
-                card.innerHTML = `
-                    <div class="flex items-center gap-3">
-                        <div class="w-11 h-11 rounded-xl bg-slate-800 flex items-center justify-center text-2xl">${item.icon}</div>
-                        <div>
-                            <div class="font-jua text-base text-white">${item.name} <span class="text-xs text-amber-400">Lv.${lv}</span></div>
-                            <div class="text-[11px] text-slate-400">${item.desc}</div>
-                        </div>
-                    </div>
-                    <button class="btn-game shrink-0 px-3 py-2 rounded-xl font-jua text-sm ${
-                        state.gold >= cost ? 'bg-amber-500 text-slate-900 shadow-[0_3px_0_#b45309]' : 'bg-slate-700 text-slate-400'
-                    }">
-                        💰 ${cost}
-                    </button>
-                `;
-                card.querySelector('button').onclick = () => {
-                    if (state.gold < cost) {
-                        showModal('💰', '골드가 부족해요', '알을 훔치거나 동물을 부화시켜 돈을 모아보세요!', '안내');
-                        return;
-                    }
-                    playSound('click');
-                    state.gold -= cost;
-                    state.upgrades[item.key] += 1;
-                    updateUI();
-                };
-                list.appendChild(card);
-            });
-        }
-
-        function updateUI() {
-            document.getElementById('hud-gold').textContent = Math.floor(state.gold).toLocaleString();
-            document.getElementById('hud-score').textContent = state.score.toLocaleString();
-            document.getElementById('hud-cps').textContent = getCPS().toLocaleString();
-
-            const badge = document.getElementById('egg-badge');
-            if (state.eggs.length > 0) {
-                badge.textContent = state.eggs.length;
-                badge.classList.remove('hidden');
-            } else {
-                badge.classList.add('hidden');
-            }
-
-            renderHatchTab();
-            renderDexTab();
-            renderShopTab();
-            saveGame();
-        }
-
-        /**
-         * 모달
-         */
-        function showModal(emoji, title, desc, badge = '알림') {
-            document.getElementById('modal-emoji').textContent = emoji;
-            document.getElementById('modal-title').textContent = title;
-            document.getElementById('modal-desc').innerHTML = desc;
-            document.getElementById('modal-badge').textContent = badge;
-            document.getElementById('modal-overlay').classList.remove('hidden');
-        }
-        document.getElementById('modal-close-btn').onclick = () => {
-            playSound('click');
-            document.getElementById('modal-overlay').classList.add('hidden');
-        };
-
-        /**
-         * 저장 / 불러오기
-         */
-        const SAVE_KEY = 'egg_heist_save_v1';
-        function saveGame() {
-            try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
-        }
-        function loadGame() {
-            try {
-                const raw = localStorage.getItem(SAVE_KEY);
-                if (raw) state = { ...state, ...JSON.parse(raw) };
-            } catch (e) {}
-        }
-
-        /**
-         * 이벤트 바인딩
-         */
-        document.querySelectorAll('.tab-btn').forEach(btn => {
-            btn.onclick = () => {
-                playSound('click');
-                isHolding = false;
-                document.querySelectorAll('.tab-btn').forEach(b => {
-                    b.classList.remove('bg-amber-500', 'text-slate-900', 'shadow');
-                    b.classList.add('text-slate-300');
-                });
-                btn.classList.add('bg-amber-500', 'text-slate-900', 'shadow');
-                btn.classList.remove('text-slate-300');
-
-                const target = btn.dataset.tab;
-                document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-                document.getElementById(`tab-${target}`).classList.remove('hidden');
-            };
-        });
-
-        const holdBtn = document.getElementById('steal-hold-btn');
-        const startHold = (e) => {
-            e.preventDefault();
-            if (!document.getElementById('modal-overlay').classList.contains('hidden')) return;
-            isHolding = true;
-        };
-        const endHold = () => { isHolding = false; };
-        holdBtn.addEventListener('mousedown', startHold);
-        holdBtn.addEventListener('touchstart', startHold, { passive: false });
-        window.addEventListener('mouseup', endHold);
-        window.addEventListener('touchend', endHold);
-
-        window.addEventListener('keydown', (e) => {
-            if (e.code === 'Space' && !document.getElementById('tab-steal').classList.contains('hidden')) {
-                e.preventDefault();
-                isHolding = true;
-            }
-        });
-        window.addEventListener('keyup', (e) => {
-            if (e.code === 'Space') isHolding = false;
-        });
-
-        document.getElementById('reroll-egg-btn').onclick = () => {
-            if (state.gold < 15) {
-                showModal('💰', '골드가 부족해요', '다른 알을 탐색하려면 15골드가 필요합니다.', '안내');
-                return;
-            }
-            playSound('click');
-            state.gold -= 15;
-            currentTargetTier = rollEggTier();
-            stealProgress = 0;
-            updateStealProgressUI();
-            renderTargetEgg();
-            updateUI();
-        };
-
-        document.getElementById('sound-btn').onclick = () => {
-            state.soundOn = !state.soundOn;
-            document.getElementById('sound-btn').textContent = state.soundOn ? '🔊' : '🔇';
-            saveGame();
-        };
-
-        document.getElementById('reset-game-btn').onclick = () => {
-            localStorage.removeItem(SAVE_KEY);
-            location.reload();
-        };
-
-        // 초기화
-        window.onload = () => {
-            loadGame();
-            currentTargetTier = rollEggTier();
-            renderTargetEgg();
             setBossState('sleep');
+            renderTargetEgg();
+            updateStealProgressUI();
             updateUI();
-            startStealLoop();
-            incomeInterval = setInterval(() => {
-                const cps = getCPS();
-                if (cps > 0) {
-                    state.gold += cps;
-                    document.getElementById('hud-gold').textContent = Math.floor(state.gold).toLocaleString();
-                }
-            }, 1000);
         };
-    </script>
-</body>
-</html>
+        mapBar.appendChild(b);
+    });
+    document.getElementById('boss-avatar').parentElement.parentElement.style.background = region().bg;
+};
+</script>

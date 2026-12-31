@@ -68,6 +68,12 @@ h1::after{content:"";position:absolute;z-index:-1;right:-14px;top:-6px;width:46p
 #pop form{text-align:right}
 #popBody{flex:1;min-height:0}
 #popBody iframe{width:100%;height:100%;border:0}
+#top{background:#f7efe3;border-radius:24px;padding:20px;margin-bottom:28px}
+#topList{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:12px;list-style:none}
+#topList button{width:100%;height:100%;text-align:left;background:#fff;border:0;border-radius:16px;padding:14px;font:inherit;color:inherit;cursor:pointer}
+#topList span{display:block;font-size:13px}
+.like{margin-left:8px;padding:7px 14px;border:2px solid #f26b7a;border-radius:999px;background:#fff;color:#d63c50;font-weight:700;cursor:pointer}
+.like:disabled{background:#ffe3e7;cursor:default}
 </style>
 </head>
 <body>
@@ -76,7 +82,7 @@ h1::after{content:"";position:absolute;z-index:-1;right:-14px;top:-6px;width:46p
     <div>
       <p class="school">온샘초등학교</p>
       <div class="intro"><h1>늘봄 친구들의<br>작품 전시관</h1>
-      <p>우리가 만든 작품을 구경해 보세요!</p></div>
+      <p>지은쌤과 함께하는<br>말로하는 바이브코딩</p></div>
     </div>
     <button type="button" class="qr" id="qrBtn" aria-label="QR코드 크게 보기"><span id="qr"></span>누르면 크게 보여요</button>
   </div>
@@ -88,6 +94,10 @@ h1::after{content:"";position:absolute;z-index:-1;right:-14px;top:-6px;width:46p
 </dialog>
 <main class="wrap">
   <nav id="tabs" aria-label="반 선택"></nav>
+  <section id="top" aria-labelledby="topTitle" hidden>
+    <h2 id="topTitle">🏆 인기 게시물 TOP 5</h2>
+    <ol id="topList"></ol>
+  </section>
   <h2 id="title"></h2>
   <label class="only"><input type="checkbox" id="only"> 등록된 작품만 보기</label>
   <button type="button" class="btn" id="manage" style="margin-left:12px">작품 등록·삭제</button>
@@ -188,6 +198,67 @@ const onlyBox = document.getElementById("only");
 const viewer = document.getElementById("viewer");
 const stage = document.getElementById("stage");
 
+// ★ 좋아요를 모두 함께 세려면 Firebase 데이터베이스 주소를 따옴표 안에 넣으세요 ★
+const DB = "";
+let likes = {}, liked = {};
+try { liked = JSON.parse(localStorage.getItem("liked")) || {}; } catch (e) {}
+
+const likeKey = file => btoa(String.fromCharCode(...new TextEncoder().encode(decodeURIComponent(file))))
+  .replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+// 주소가 없으면 이 컴퓨터에서 누른 것만 보여요.
+const count = file => DB ? likes[likeKey(file)] || 0 : liked[likeKey(file)] ? 1 : 0;
+
+async function loadLikes(){
+  if (!DB) return;
+  try {
+    const res = await fetch(DB.replace(/\/$/, "") + "/likes.json");
+    if (!res.ok) return;
+    likes = await res.json() || {};
+    show(current);
+  } catch (e) {}
+}
+
+async function like(file, button){
+  const key = likeKey(file);
+  button.disabled = true;
+  if (DB) {
+    try {
+      const res = await fetch(DB.replace(/\/$/, "") + "/likes/" + key + ".json",
+        { method: "PUT", body: JSON.stringify({ ".sv": { increment: 1 } }) });
+      if (!res.ok) throw new Error(res.status);
+      likes[key] = await res.json();
+    } catch (e) { button.disabled = false; return; }
+  }
+  liked[key] = true;
+  try { localStorage.setItem("liked", JSON.stringify(liked)); } catch (e) {}
+  button.textContent = "♥ " + count(file);
+  showTop();
+}
+
+function showTop(){
+  const all = [];
+  classes.forEach((c, i) => {
+    let index = 0;
+    for (let n = 1; n <= SLOTS; n++) {
+      if (!c.works[n]) continue;
+      const [name, file] = c.works[n];
+      all.push({ i, index: index++, name, file, group: c.title });
+    }
+  });
+  all.sort((a, b) => count(b.file) - count(a.file));
+  const list = document.getElementById("topList");
+  list.replaceChildren();
+  all.slice(0, 5).forEach((w, rank) => {
+    const b = el("button", "", el("li", "", list));
+    b.type = "button";
+    el("span", (rank + 1) + "위  ♥ " + count(w.file), b);
+    el("strong", w.name, b);
+    el("span", w.group, b);
+    b.onclick = () => { show(w.i); play(w.index); };
+  });
+  document.getElementById("top").hidden = !all.length;
+}
+
 function show(i){
   current = i;
   const c = classes[i];
@@ -242,7 +313,14 @@ function show(i){
     const btn = el("button", "작품 실행하기", card);
     btn.className = "btn";
     btn.onclick = () => play(index);
+    const heart = el("button", "♥ " + count(file), card);
+    heart.type = "button";
+    heart.className = "like";
+    heart.setAttribute("aria-label", title + " 좋아요");
+    heart.disabled = !!liked[likeKey(file)];
+    heart.onclick = () => like(file, heart);
   }
+  showTop();
   document.getElementById("none").hidden = grid.children.length > 0;
 }
 
@@ -283,6 +361,7 @@ classes.forEach((c, i) => {
 });
 show(0);
 load();
+loadLikes();
 
 if (window.QRCode) new QRCode(document.getElementById("qr"), {text:location.href, width:132, height:132});
 

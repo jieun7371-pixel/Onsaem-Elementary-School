@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>눈사람의 선물상자 모으기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Jua', sans-serif;
+            background: linear-gradient(to bottom, #0f172a 0%, #1e3a5f 55%, #334155 100%);
+            touch-action: none;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.22);
+            box-shadow: 0 10px 35px rgba(0, 0, 0, 0.45);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #f59e0b, #ef4444);
+            box-shadow: 0 6px 20px rgba(245, 158, 11, 0.4);
+            transition: transform 0.15s ease;
+        }
+        .btn-primary:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="relative text-white">
+
+    <!-- 상단 HUD -->
+    <div class="absolute top-3 left-3 right-3 flex justify-between items-center z-10 pointer-events-none gap-2">
+        <div class="glass-panel px-4 py-2 rounded-2xl flex items-center gap-2">
+            <span class="text-2xl">🎁</span>
+            <div>
+                <div class="text-[11px] text-amber-300">점수</div>
+                <div class="text-2xl font-bold leading-none" id="hud-score">0</div>
+            </div>
+        </div>
+
+        <div class="glass-panel px-4 py-2 rounded-2xl text-center">
+            <div class="text-[11px] text-pink-300">콤보</div>
+            <div class="text-2xl font-bold leading-none text-amber-300" id="hud-combo">x1</div>
+        </div>
+
+        <div class="glass-panel px-4 py-2 rounded-2xl flex items-center gap-2">
+            <div class="text-right">
+                <div class="text-[11px] text-sky-300">생명</div>
+                <div class="text-xl leading-none" id="hud-lives">❤️❤️❤️</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 게임 캔버스 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 시작 / 게임 오버 오버레이 -->
+    <div id="overlay" class="absolute inset-0 z-30 flex items-center justify-center bg-slate-900/65 backdrop-blur-sm p-4">
+        <div class="glass-panel rounded-3xl p-7 max-w-md w-full text-center border-amber-300/40">
+            <div id="overlay-icon" class="text-6xl mb-3">☃️🎁</div>
+            <h1 id="overlay-title" class="text-3xl sm:text-4xl font-bold mb-2 text-amber-300">눈사람의 선물상자 모으기</h1>
+            <p id="overlay-desc" class="text-base sm:text-lg text-slate-200 mb-6 leading-relaxed">
+                화면을 <span class="text-sky-300 font-bold">터치·드래그</span>하거나 방향키로<br>
+                눈사람을 움직여 연말 선물을 받아주세요!<br><br>
+                🎁 일반 선물 <span class="text-emerald-300">+10점</span> &nbsp;|&nbsp;
+                🌟 황금 선물 <span class="text-amber-300">+30점</span><br>
+                🧊 고드름을 피해서 오래 버텨보세요!
+            </p>
+            <div id="best-score-box" class="mb-5 text-sm text-sky-200">
+                최고 점수: <span id="hud-best" class="text-amber-300 font-bold text-lg">0</span>점
+            </div>
+            <button id="overlay-btn" class="btn-primary w-full py-4 rounded-2xl text-2xl font-bold text-white cursor-pointer">
+                게임 시작하기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const hudScore = document.getElementById('hud-score');
+        const hudCombo = document.getElementById('hud-combo');
+        const hudLives = document.getElementById('hud-lives');
+        const hudBest = document.getElementById('hud-best');
+        const overlay = document.getElementById('overlay');
+        const overlayIcon = document.getElementById('overlay-icon');
+        const overlayTitle = document.getElementById('overlay-title');
+        const overlayDesc = document.getElementById('overlay-desc');
+        const overlayBtn = document.getElementById('overlay-btn');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            player.y = height - 85;
+            player.x = Math.min(Math.max(player.x, player.radius), width - player.radius);
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // 게임 상태
+        let gameState = 'START'; // START, PLAYING, GAME_OVER
+        let score = 0;
+        let bestScore = parseInt(localStorage.getItem('snowman_gift_best')) || 0;
+        let combo = 0;
+        let lives = 3;
+        let lastTime = 0;
+        let spawnTimer = 0;
+        let elapsed = 0;
+
+        hudBest.textContent = bestScore;
+
+        // 눈사람 플레이어
+        const player = {
+            x: width / 2,
+            y: height - 85,
+            radius: 30,
+            targetX: width / 2,
+            speed: 520,
+            bounce: 0
+        };
+
+        // 떨어지는 아이템 (선물상자, 황금선물, 고드름)
+        let items = [];
+        // 반짝이 파티클 & 떠오르는 점수 텍스트
+        let particles = [];
+        let floatingTexts = [];
+        // 배경 눈송이
+        let snowflakes = [];
+
+        function initSnow() {
+            snowflakes = [];
+            for (let i = 0; i < 70; i++) {
+                snowflakes.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    r: Math.random() * 3 + 1,
+                    vy: Math.random() * 45 + 25,
+                    vx: Math.random() * 20 - 10,
+                    alpha: Math.random() * 0.6 + 0.25
+                });
+            }
+        }
+
+        // 입력 처리 (터치/마우스 드래그 + 키보드)
+        let isDragging = false;
+        const keys = {};
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (gameState !== 'PLAYING') return;
+            isDragging = true;
+            player.targetX = e.touches[0].clientX;
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (gameState !== 'PLAYING' || !isDragging) return;
+            e.preventDefault();
+            player.targetX = e.touches[0].clientX;
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', () => { isDragging = false; });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (gameState !== 'PLAYING') return;
+            isDragging = true;
+            player.targetX = e.clientX;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (gameState !== 'PLAYING' || !isDragging) return;
+            player.targetX = e.clientX;
+        });
+
+        window.addEventListener('mouseup', () => { isDragging = false; });
+
+        window.addEventListener('keydown', (e) => { keys[e.key] = true; });
+        window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+
+        // 파티클 & 텍스트 효과
+        function createBurst(x, y, color, count = 12) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+                const speed = Math.random() * 140 + 60;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 0.55,
+                    maxLife: 0.55,
+                    color,
+                    r: Math.random() * 4 + 2
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color) {
+            floatingTexts.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
+        }
+
+        // 아이템 스폰
+        function spawnItem() {
+            const rand = Math.random();
+            let type = 'gift';
+            if (rand < 0.22 + Math.min(elapsed * 0.004, 0.16)) {
+                type = 'icicle';
+            } else if (rand > 0.84) {
+                type = 'gold';
+            }
+
+            const speedBoost = Math.min(elapsed * 4.5, 220);
+            const vy = (type === 'gold' ? 230 : type === 'icicle' ? 210 : 170) + speedBoost + Math.random() * 50;
+            const boxColors = ['#ef4444', '#22c55e', '#3b82f6', '#ec4899', '#a855f7'];
+
+            items.push({
+                type,
+                x: Math.random() * (width - 70) + 35,
+                y: -40,
+                vy,
+                r: type === 'icicle' ? 20 : 24,
+                color: type === 'gold' ? '#facc15' : boxColors[Math.floor(Math.random() * boxColors.length)],
+                ribbon: type === 'gold' ? '#ef4444' : '#ffffff',
+                sway: Math.random() * Math.PI * 2
+            });
+        }
+
+        // 그리기 함수들
+        function drawBackground(dt) {
+            // 아래 눈밭 언덕
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.moveTo(0, height);
+            ctx.lineTo(0, height - 48);
+            ctx.quadraticCurveTo(width * 0.25, height - 70, width * 0.5, height - 52);
+            ctx.quadraticCurveTo(width * 0.75, height - 34, width, height - 56);
+            ctx.lineTo(width, height);
+            ctx.closePath();
+            ctx.fill();
+
+            // 눈송이
+            ctx.fillStyle = '#ffffff';
+            for (const f of snowflakes) {
+                f.y += f.vy * dt;
+                f.x += f.vx * dt;
+                if (f.y > height) { f.y = -5; f.x = Math.random() * width; }
+                if (f.x > width) f.x = 0;
+                if (f.x < 0) f.x = width;
+                ctx.globalAlpha = f.alpha;
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        function drawSnowman(x, y, r) {
+            ctx.save();
+            const hop = Math.sin(player.bounce) * 4;
+            ctx.translate(x, y + hop);
+
+            // 그림자
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+            ctx.beginPath();
+            ctx.ellipse(0, r * 1.15 - hop, r * 0.95, r * 0.3, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 몸통
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.arc(0, r * 0.35, r * 0.92, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            // 목도리
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.roundRect(-r * 0.68, -r * 0.3, r * 1.36, r * 0.3, 8);
+            ctx.fill();
+
+            // 머리
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, -r * 0.55, r * 0.68, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 눈 & 당근 코
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(-r * 0.24, -r * 0.68, r * 0.1, 0, Math.PI * 2);
+            ctx.arc(r * 0.24, -r * 0.68, r * 0.1, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.moveTo(0, -r * 0.56);
+            ctx.lineTo(r * 0.45, -r * 0.48);
+            ctx.lineTo(0, -r * 0.41);
+            ctx.closePath();
+            ctx.fill();
+
+            // 산타 모자
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.58, -r * 1.0);
+            ctx.quadraticCurveTo(0, -r * 2.0, r * 0.65, -r * 1.0);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.roundRect(-r * 0.68, -r * 1.12, r * 1.36, r * 0.28, 8);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(r * 0.12, -r * 1.72, r * 0.18, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawItem(item) {
+            ctx.save();
+            ctx.translate(item.x, item.y);
+
+            if (item.type === 'icicle') {
+                // 고드름
+                ctx.fillStyle = '#bae6fd';
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(-14, -18);
+                ctx.lineTo(14, -18);
+                ctx.lineTo(0, 24);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                // 선물상자
+                const s = item.r * 1.7;
+                ctx.fillStyle = item.color;
+                ctx.strokeStyle = item.type === 'gold' ? '#fef08a' : 'rgba(255,255,255,0.6)';
+                ctx.lineWidth = item.type === 'gold' ? 3 : 2;
+                ctx.beginPath();
+                ctx.roundRect(-s / 2, -s / 2, s, s, 8);
+                ctx.fill();
+                ctx.stroke();
+
+                // 십자 리본
+                ctx.fillStyle = item.ribbon;
+                ctx.fillRect(-s * 0.12, -s / 2, s * 0.24, s);
+                ctx.fillRect(-s / 2, -s * 0.12, s, s * 0.24);
+
+                // 위쪽 리본 매듭
+                ctx.beginPath();
+                ctx.arc(-8, -s / 2 - 2, 6, 0, Math.PI * 2);
+                ctx.arc(8, -s / 2 - 2, 6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function updateHUD() {
+            hudScore.textContent = score;
+            hudCombo.textContent = `x${Math.max(1, Math.floor(combo / 3) + 1)}`;
+            hudLives.textContent = '❤️'.repeat(Math.max(0, lives)) + '🤍'.repeat(Math.max(0, 3 - lives));
+        }
+
+        function startGame() {
+            score = 0;
+            combo = 0;
+            lives = 3;
+            elapsed = 0;
+            spawnTimer = 0;
+            items = [];
+            particles = [];
+            floatingTexts = [];
+            player.x = width / 2;
+            player.targetX = width / 2;
+            updateHUD();
+            overlay.classList.add('hidden');
+            gameState = 'PLAYING';
+        }
+
+        function gameOver() {
+            gameState = 'GAME_OVER';
+            if (score > bestScore) {
+                bestScore = score;
+                localStorage.setItem('snowman_gift_best', bestScore);
+                hudBest.textContent = bestScore;
+            }
+            overlayIcon.textContent = '🎉';
+            overlayTitle.textContent = '선물 모으기 끝!';
+            overlayDesc.innerHTML = `최종 점수: <span class="text-amber-300 font-bold text-2xl">${score}점</span><br>멋지게 선물상자를 모았어요!`;
+            overlayBtn.textContent = '다시 도전하기';
+            overlay.classList.remove('hidden');
+        }
+
+        overlayBtn.onclick = startGame;
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+            lastTime = timestamp;
+
+            ctx.clearRect(0, 0, width, height);
+            drawBackground(dt);
+
+            if (gameState === 'PLAYING') {
+                elapsed += dt;
+                player.bounce += dt * 7;
+
+                // 키보드 이동
+                if (keys['ArrowLeft'] || keys['a']) player.targetX = player.x - player.speed * dt;
+                if (keys['ArrowRight'] || keys['d']) player.targetX = player.x + player.speed * dt;
+
+                // 부드러운 이동
+                player.x += (player.targetX - player.x) * Math.min(1, dt * 14);
+                player.x = Math.min(Math.max(player.x, player.radius), width - player.radius);
+
+                // 스폰
+                const interval = Math.max(0.32, 0.85 - elapsed * 0.012);
+                spawnTimer += dt;
+                if (spawnTimer >= interval) {
+                    spawnTimer = 0;
+                    spawnItem();
+                }
+
+                // 아이템 업데이트 & 충돌
+                for (let i = items.length - 1; i >= 0; i--) {
+                    const item = items[i];
+                    item.y += item.vy * dt;
+                    item.sway += dt * 3;
+                    item.x += Math.sin(item.sway) * 18 * dt;
+
+                    drawItem(item);
+
+                    const dist = Math.hypot(item.x - player.x, item.y - (player.y - 8));
+                    if (dist < player.radius + item.r * 0.85) {
+                        if (item.type === 'icicle') {
+                            lives -= 1;
+                            combo = 0;
+                            createBurst(item.x, item.y, '#7dd3fc', 16);
+                            addFloatingText(item.x, item.y, '앗! 차가워!', '#7dd3fc');
+                            updateHUD();
+                            items.splice(i, 1);
+                            if (lives <= 0) {
+                                gameOver();
+                                break;
+                            }
+                        } else {
+                            combo += 1;
+                            const mult = Math.floor(combo / 3) + 1;
+                            const pts = (item.type === 'gold' ? 30 : 10) * mult;
+                            score += pts;
+                            createBurst(item.x, item.y, item.type === 'gold' ? '#fde047' : '#f472b6', 14);
+                            addFloatingText(item.x, item.y, `+${pts}`, item.type === 'gold' ? '#fde047' : '#86efac');
+                            updateHUD();
+                            items.splice(i, 1);
+                        }
+                        continue;
+                    }
+
+                    if (item.y > height + 50) {
+                        if (item.type !== 'icicle') {
+                            combo = 0;
+                            updateHUD();
+                        }
+                        items.splice(i, 1);
+                    }
+                }
+            }
+
+            // 파티클
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= dt;
+                ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+            ctx.globalAlpha = 1;
+
+            // 눈사람
+            drawSnowman(player.x, player.y, player.radius);
+
+            // 떠오르는 점수 텍스트
+            ctx.font = 'bold 26px Jua, sans-serif';
+            ctx.textAlign = 'center';
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const t = floatingTexts[i];
+                t.y -= 55 * dt;
+                t.life -= dt;
+                ctx.globalAlpha = Math.max(0, t.life / t.maxLife);
+                ctx.fillStyle = t.color;
+                ctx.fillText(t.text, t.x, t.y);
+                if (t.life <= 0) floatingTexts.splice(i, 1);
+            }
+            ctx.globalAlpha = 1;
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function() {
+            resizeCanvas();
+            initSnow();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

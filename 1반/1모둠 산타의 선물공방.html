@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>산타의 선물 공방</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            font-family: 'Jua', sans-serif;
+            background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 50%, #3b1d2a 100%);
+            color: #fff;
+            overflow-x: hidden;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(12px);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        }
+        .workshop-btn {
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+        }
+        .workshop-btn:active {
+            transform: scale(0.94);
+        }
+        .selected-ring {
+            border: 4px solid #fde047 !important;
+            box-shadow: 0 0 20px rgba(253, 224, 71, 0.7);
+            transform: scale(1.04);
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-float {
+            animation: float 2.8s ease-in-out infinite;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.6); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 상단 헤더 (점수, 배달 완료 수, 단계 표시) -->
+    <header class="w-full px-4 py-3 flex justify-between items-center bg-slate-900/50 border-b border-white/15">
+        <div class="flex items-center gap-2 sm:gap-3">
+            <span class="text-3xl">🎅</span>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-amber-300 leading-none">산타의 선물 공방</h1>
+                <div class="text-xs text-slate-300">아이들의 주문을 맞춰 선물을 만들어요!</div>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <div class="glass-card px-4 py-1.5 rounded-2xl text-center">
+                <div class="text-[11px] text-sky-300">배달 완료</div>
+                <div class="text-xl font-bold leading-none"><span id="delivered-count">0</span>개</div>
+            </div>
+            <div class="glass-card px-4 py-1.5 rounded-2xl text-center">
+                <div class="text-[11px] text-amber-300">점수</div>
+                <div class="text-xl font-bold leading-none text-amber-300" id="score-display">0</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 작업 공간 -->
+    <main class="flex-1 w-full max-w-5xl mx-auto p-3 sm:p-5 flex flex-col gap-4 justify-center">
+
+        <!-- 1. 주문서 영역 -->
+        <section class="glass-card rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="text-5xl animate-float" id="kid-emoji">👧</div>
+                <div>
+                    <div class="inline-block bg-rose-500 text-white text-xs px-2.5 py-0.5 rounded-full mb-1">새 주문 도착!</div>
+                    <div class="text-xl sm:text-2xl text-white">
+                        <span id="kid-name" class="text-amber-300">지민</span>이의 선물 주문서
+                    </div>
+                </div>
+            </div>
+
+            <!-- 주문 조건 배지들 -->
+            <div class="flex flex-wrap justify-center gap-2 sm:gap-3">
+                <div class="bg-slate-800/80 border border-white/20 rounded-2xl px-3 py-2 text-center min-w-[85px]">
+                    <div class="text-[11px] text-sky-300">원하는 선물</div>
+                    <div class="text-2xl" id="order-toy-icon">🧸</div>
+                    <div class="text-sm font-bold" id="order-toy-name">곰인형</div>
+                </div>
+                <div class="bg-slate-800/80 border border-white/20 rounded-2xl px-3 py-2 text-center min-w-[85px]">
+                    <div class="text-[11px] text-pink-300">포장지</div>
+                    <div class="w-8 h-8 rounded-lg mx-auto my-0.5 border border-white/40" id="order-wrap-color"></div>
+                    <div class="text-sm font-bold" id="order-wrap-name">빨간 포장지</div>
+                </div>
+                <div class="bg-slate-800/80 border border-white/20 rounded-2xl px-3 py-2 text-center min-w-[85px]">
+                    <div class="text-[11px] text-emerald-300">리본·장식</div>
+                    <div class="text-2xl" id="order-deco-icon">🎀</div>
+                    <div class="text-sm font-bold" id="order-deco-name">핑크 리본</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 단계 진행 표시바 -->
+        <div class="flex justify-center items-center gap-2 text-xs sm:text-sm">
+            <span id="step-pill-1" class="px-3 py-1 rounded-full bg-amber-400 text-slate-900 font-bold">1. 선물 고르기</span>
+            <span class="text-slate-400">▶</span>
+            <span id="step-pill-2" class="px-3 py-1 rounded-full bg-white/15 text-slate-300">2. 만들기</span>
+            <span class="text-slate-400">▶</span>
+            <span id="step-pill-3" class="px-3 py-1 rounded-full bg-white/15 text-slate-300">3. 포장하기</span>
+            <span class="text-slate-400">▶</span>
+            <span id="step-pill-4" class="px-3 py-1 rounded-full bg-white/15 text-slate-300">4. 배달하기</span>
+        </div>
+
+        <!-- 3. 작업대 영역 (단계별로 내용이 바뀜) -->
+        <section id="workbench" class="glass-card rounded-3xl p-5 sm:p-6 min-h-[300px] flex flex-col justify-between">
+            <!-- 자바스크립트로 동적 렌더링 -->
+        </section>
+
+        <!-- 알림 메시지 박스 (alert 대신 사용) -->
+        <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl bg-slate-900/95 border-2 border-amber-300 text-amber-200 text-lg font-bold shadow-2xl transition-all duration-300 opacity-0 pointer-events-none">
+            메시지
+        </div>
+    </main>
+
+    <script>
+        // --- 게임 데이터 정의 ---
+        const KIDS = [
+            { name: '민수', emoji: '👦' },
+            { name: '지민', emoji: '👧' },
+            { name: '서윤', emoji: '👧' },
+            { name: '도윤', emoji: '👦' },
+            { name: '하은', emoji: '👧' },
+            { name: '시우', emoji: '👦' }
+        ];
+
+        const TOYS = [
+            {
+                id: 'doll',
+                name: '곰인형',
+                icon: '🧸',
+                parts: [
+                    { name: '부드러운 솜', icon: '☁️' },
+                    { name: '갈색 천', icon: '🟫' },
+                    { name: '바늘과 실', icon: '🧵' },
+                    { name: '까만 단추 눈', icon: '⚫' }
+                ]
+            },
+            {
+                id: 'car',
+                name: '장난감 자동차',
+                icon: '🚗',
+                parts: [
+                    { name: '튼튼한 차체', icon: '🟥' },
+                    { name: '바퀴 4개', icon: '🛞' },
+                    { name: '드라이버', icon: '🪛' },
+                    { name: '번쩍 핸들', icon: '⚙️' }
+                ]
+            },
+            {
+                id: 'robot',
+                name: '로봇 장난감',
+                icon: '🤖',
+                parts: [
+                    { name: '은색 철판', icon: '🛡️' },
+                    { name: '건전지', icon: '🔋' },
+                    { name: '반짝 전구', icon: '💡' },
+                    { name: '조립 렌치', icon: '🔧' }
+                ]
+            },
+            {
+                id: 'block',
+                name: '블록 세트',
+                icon: '🧱',
+                parts: [
+                    { name: '빨강 블록', icon: '🟥' },
+                    { name: '노랑 블록', icon: '🟨' },
+                    { name: '파랑 블록', icon: '🟦' },
+                    { name: '설명서', icon: '📜' }
+                ]
+            }
+        ];
+
+        const WRAPPINGS = [
+            { id: 'red', name: '빨간 포장지', color: '#ef4444' },
+            { id: 'green', name: '초록 포장지', color: '#22c55e' },
+            { id: 'blue', name: '파란 포장지', color: '#3b82f6' },
+            { id: 'gold', name: '황금 포장지', color: '#eab308' }
+        ];
+
+        const DECOS = [
+            { id: 'ribbon', name: '핑크 리본', icon: '🎀' },
+            { id: 'star', name: '반짝 별', icon: '⭐' },
+            { id: 'bell', name: '크리스마스 종', icon: '🔔' },
+            { id: 'snowflake', name: '눈꽃 장식', icon: '❄️' }
+        ];
+
+        // --- 게임 상태 ---
+        let score = 0;
+        let deliveredCount = 0;
+        let currentStep = 1; // 1: 선물 고르기, 2: 재료로 만들기, 3: 포장지&장식, 4: 배달하기
+        let currentOrder = null;
+
+        // 플레이어가 선택한 항목들
+        let selectedToy = null;
+        let collectedParts = new Set();
+        let selectedWrap = null;
+        let selectedDeco = null;
+
+        const workbench = document.getElementById('workbench');
+        const scoreDisplay = document.getElementById('score-display');
+        const deliveredDisplay = document.getElementById('delivered-count');
+        const toastEl = document.getElementById('toast');
+        let toastTimer = null;
+
+        function showToast(msg, isGood = true) {
+            toastEl.textContent = msg;
+            toastEl.className = `fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl bg-slate-900/95 border-2 ${isGood ? 'border-emerald-400 text-emerald-200' : 'border-rose-400 text-rose-200'} text-lg font-bold shadow-2xl transition-all duration-300 opacity-100`;
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastEl.classList.remove('opacity-100');
+                toastEl.classList.add('opacity-0');
+            }, 1800);
+        }
+
+        function randomPick(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        // --- 새 주문 생성 ---
+        function createNewOrder() {
+            const kid = randomPick(KIDS);
+            const toy = randomPick(TOYS);
+            const wrap = randomPick(WRAPPINGS);
+            const deco = randomPick(DECOS);
+
+            currentOrder = { kid, toy, wrap, deco };
+            selectedToy = null;
+            collectedParts = new Set();
+            selectedWrap = null;
+            selectedDeco = null;
+            currentStep = 1;
+
+            // 주문서 UI 업데이트
+            document.getElementById('kid-emoji').textContent = kid.emoji;
+            document.getElementById('kid-name').textContent = kid.name;
+            document.getElementById('order-toy-icon').textContent = toy.icon;
+            document.getElementById('order-toy-name').textContent = toy.name;
+            document.getElementById('order-wrap-color').style.backgroundColor = wrap.color;
+            document.getElementById('order-wrap-name').textContent = wrap.name;
+            document.getElementById('order-deco-icon').textContent = deco.icon;
+            document.getElementById('order-deco-name').textContent = deco.name;
+
+            renderStep();
+        }
+
+        function updateStepPills() {
+            for (let i = 1; i <= 4; i++) {
+                const pill = document.getElementById(`step-pill-${i}`);
+                if (i === currentStep) {
+                    pill.className = 'px-3 py-1 rounded-full bg-amber-400 text-slate-900 font-bold shadow-md scale-105 transition-all';
+                } else if (i < currentStep) {
+                    pill.className = 'px-3 py-1 rounded-full bg-emerald-500/80 text-white font-bold transition-all';
+                } else {
+                    pill.className = 'px-3 py-1 rounded-full bg-white/15 text-slate-300 transition-all';
+                }
+            }
+        }
+
+        // --- 단계별 화면 렌더링 ---
+        function renderStep() {
+            updateStepPills();
+
+            if (currentStep === 1) {
+                renderStep1SelectToy();
+            } else if (currentStep === 2) {
+                renderStep2CraftToy();
+            } else if (currentStep === 3) {
+                renderStep3WrapGift();
+            } else if (currentStep === 4) {
+                renderStep4Deliver();
+            }
+        }
+
+        // 1단계: 주문에 맞는 선물 고르기
+        function renderStep1SelectToy() {
+            let cardsHtml = TOYS.map(toy => `
+                <button onclick="selectToy('${toy.id}')" class="workshop-btn glass-card rounded-3xl p-4 sm:p-6 flex flex-col items-center justify-center gap-2 hover:bg-white/20 cursor-pointer border-2 border-white/20">
+                    <span class="text-5xl sm:text-6xl">${toy.icon}</span>
+                    <span class="text-lg sm:text-xl font-bold">${toy.name}</span>
+                </button>
+            `).join('');
+
+            workbench.innerHTML = `
+                <div class="text-center mb-4">
+                    <h2 class="text-2xl sm:text-3xl font-bold text-sky-300">1단계: 어떤 선물을 만들까요?</h2>
+                    <p class="text-slate-200 mt-1">주문서를 보고 <span class="text-amber-300 font-bold">${currentOrder.toy.name}</span>을(를) 골라주세요!</p>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 my-auto">
+                    ${cardsHtml}
+                </div>
+            `;
+        }
+
+        window.selectToy = function(toyId) {
+            const picked = TOYS.find(t => t.id === toyId);
+            if (picked.id !== currentOrder.toy.id) {
+                showToast(`어라? ${currentOrder.kid.name}이는 ${currentOrder.toy.name}을(를) 원해요!`, false);
+                return;
+            }
+            selectedToy = picked;
+            showToast(`좋아요! 이제 ${picked.name} 재료를 모아 만들어 봐요!`);
+            currentStep = 2;
+            renderStep();
+        };
+
+        // 2단계: 선택한 선물에 맞는 재료로 직접 만들기
+        function renderStep2CraftToy() {
+            const allDone = collectedParts.size === selectedToy.parts.length;
+            const progressPct = Math.round((collectedParts.size / selectedToy.parts.length) * 100);
+
+            let partsHtml = selectedToy.parts.map((part, idx) => {
+                const isDone = collectedParts.has(idx);
+                return `
+                    <button onclick="collectPart(${idx})" ${isDone ? 'disabled' : ''} class="workshop-btn rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-center gap-2 border-2 cursor-pointer ${
+                        isDone
+                            ? 'bg-emerald-500/30 border-emerald-400 text-emerald-100 scale-95'
+                            : 'glass-card border-white/25 hover:bg-white/20'
+                    }">
+                        <span class="text-4xl sm:text-5xl">${isDone ? '✅' : part.icon}</span>
+                        <span class="text-base sm:text-lg font-bold">${part.name}</span>
+                    </button>
+                `;
+            }).join('');
+
+            workbench.innerHTML = `
+                <div class="text-center mb-3">
+                    <h2 class="text-2xl sm:text-3xl font-bold text-amber-300">2단계: ${selectedToy.icon} ${selectedToy.name} 만들기</h2>
+                    <p class="text-slate-200 mt-1">아래 재료를 모두 터치해서 선물을 완성하세요!</p>
+                </div>
+
+                <!-- 진행률 바 -->
+                <div class="w-full max-w-md mx-auto bg-slate-800 rounded-full h-4 mb-4 overflow-hidden border border-white/20">
+                    <div class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-300" style="width: ${progressPct}%"></div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-4">
+                    ${partsHtml}
+                </div>
+
+                <div class="text-center">
+                    ${allDone ? `
+                        <button onclick="goToWrapStep()" class="workshop-btn animate-pop px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xl font-bold shadow-lg cursor-pointer">
+                            ${selectedToy.name} 완성! 포장하러 가기 ➡️
+                        </button>
+                    ` : `
+                        <div class="text-slate-300 text-sm">남은 재료: ${selectedToy.parts.length - collectedParts.size}개</div>
+                    `}
+                </div>
+            `;
+        }
+
+        window.collectPart = function(idx) {
+            collectedParts.add(idx);
+            if (collectedParts.size === selectedToy.parts.length) {
+                showToast(`짠! ${selectedToy.name}이(가) 멋지게 완성됐어요! 🎉`);
+            }
+            renderStep();
+        };
+
+        window.goToWrapStep = function() {
+            currentStep = 3;
+            renderStep();
+        };
+
+        // 3단계: 포장지 & 리본·장식 선택하기
+        function renderStep3WrapGift() {
+            let wrapHtml = WRAPPINGS.map(w => `
+                <button onclick="pickWrap('${w.id}')" class="workshop-btn rounded-2xl p-3 flex flex-col items-center gap-1.5 border-2 cursor-pointer ${selectedWrap?.id === w.id ? 'selected-ring bg-white/20' : 'bg-slate-800/70 border-white/20 hover:bg-white/15'}">
+                    <div class="w-12 h-12 rounded-xl border-2 border-white/50 shadow-inner" style="background-color: ${w.color}"></div>
+                    <span class="text-sm sm:text-base font-bold">${w.name}</span>
+                </button>
+            `).join('');
+
+            let decoHtml = DECOS.map(d => `
+                <button onclick="pickDeco('${d.id}')" class="workshop-btn rounded-2xl p-3 flex flex-col items-center gap-1.5 border-2 cursor-pointer ${selectedDeco?.id === d.id ? 'selected-ring bg-white/20' : 'bg-slate-800/70 border-white/20 hover:bg-white/15'}">
+                    <span class="text-4xl">${d.icon}</span>
+                    <span class="text-sm sm:text-base font-bold">${d.name}</span>
+                </button>
+            `).join('');
+
+            const previewBoxColor = selectedWrap ? selectedWrap.color : '#475569';
+            const previewDeco = selectedDeco ? selectedDeco.icon : '❓';
+
+            workbench.innerHTML = `
+                <div class="text-center mb-3">
+                    <h2 class="text-2xl sm:text-3xl font-bold text-pink-300">3단계: 예쁘게 포장하기</h2>
+                    <p class="text-slate-200 mt-1">주문서에 맞는 포장지와 리본·장식을 골라주세요!</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                    <!-- 포장지 선택 -->
+                    <div>
+                        <div class="text-center text-sky-300 font-bold mb-2">포장지 고르기</div>
+                        <div class="grid grid-cols-2 gap-2">${wrapHtml}</div>
+                    </div>
+
+                    <!-- 선물 상자 미리보기 -->
+                    <div class="flex flex-col items-center justify-center py-2">
+                        <div class="relative w-32 h-32 rounded-2xl border-4 border-white/60 shadow-2xl flex items-center justify-center transition-all duration-300" style="background-color: ${previewBoxColor}">
+                            <!-- 십자 리본 줄 -->
+                            <div class="absolute inset-y-0 w-5 bg-white/60"></div>
+                            <div class="absolute inset-x-0 h-5 bg-white/60"></div>
+                            <!-- 장식 -->
+                            <div class="relative z-10 text-5xl drop-shadow-lg animate-float">${previewDeco}</div>
+                        </div>
+                        <div class="text-sm text-slate-300 mt-2">
+                            ${selectedToy.icon} ${selectedToy.name} 상자
+                        </div>
+                    </div>
+
+                    <!-- 리본·장식 선택 -->
+                    <div>
+                        <div class="text-center text-emerald-300 font-bold mb-2">리본·장식 고르기</div>
+                        <div class="grid grid-cols-2 gap-2">${decoHtml}</div>
+                    </div>
+                </div>
+
+                <div class="text-center mt-5">
+                    <button onclick="finishWrapping()" class="workshop-btn px-8 py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xl font-bold shadow-lg cursor-pointer">
+                        포장 완료! 배달 준비하기 🎁
+                    </button>
+                </div>
+            `;
+        }
+
+        window.pickWrap = function(id) {
+            selectedWrap = WRAPPINGS.find(w => w.id === id);
+            renderStep();
+        };
+
+        window.pickDeco = function(id) {
+            selectedDeco = DECOS.find(d => d.id === id);
+            renderStep();
+        };
+
+        window.finishWrapping = function() {
+            if (!selectedWrap || !selectedDeco) {
+                showToast('포장지와 리본·장식을 모두 골라주세요!', false);
+                return;
+            }
+            if (selectedWrap.id !== currentOrder.wrap.id) {
+                showToast(`${currentOrder.kid.name}이는 "${currentOrder.wrap.name}"를 원해요!`, false);
+                return;
+            }
+            if (selectedDeco.id !== currentOrder.deco.id) {
+                showToast(`${currentOrder.kid.name}이는 "${currentOrder.deco.name}"을(를) 원해요!`, false);
+                return;
+            }
+            showToast('완벽한 포장! 이제 썰매를 타고 배달해요! 🛷');
+            currentStep = 4;
+            renderStep();
+        };
+
+        // 4단계: 배달 완료하기
+        function renderStep4Deliver() {
+            workbench.innerHTML = `
+                <div class="text-center my-auto py-4 animate-pop">
+                    <div class="text-6xl sm:text-7xl mb-3">🛷 🦌 🎅</div>
+                    <h2 class="text-3xl font-bold text-amber-300 mb-2">배달 준비 완료!</h2>
+                    <p class="text-lg text-slate-200 mb-6">
+                        <span class="text-amber-300 font-bold">${currentOrder.kid.name}</span>이네 집에
+                        <span class="font-bold">${currentOrder.toy.icon} ${currentOrder.toy.name}</span> 선물이 도착했어요!
+                    </p>
+
+                    <div class="inline-flex items-center justify-center relative w-32 h-32 rounded-3xl border-4 border-white/70 shadow-2xl mb-6 animate-float" style="background-color: ${selectedWrap.color}">
+                        <div class="absolute inset-y-0 w-5 bg-white/60"></div>
+                        <div class="absolute inset-x-0 h-5 bg-white/60"></div>
+                        <span class="relative z-10 text-5xl">${selectedDeco.icon}</span>
+                    </div>
+
+                    <div>
+                        <button onclick="completeDelivery()" class="workshop-btn px-10 py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-900 text-2xl font-bold shadow-xl cursor-pointer">
+                            🎁 배달 완료!
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        window.completeDelivery = function() {
+            deliveredCount += 1;
+            score += 100;
+            deliveredDisplay.textContent = deliveredCount;
+            scoreDisplay.textContent = score;
+            showToast(`${currentOrder.kid.name}이가 선물을 받고 아주 기뻐해요! (+100점) 🎉`);
+            createNewOrder();
+        };
+
+        // 게임 시작
+        window.onload = function() {
+            createNewOrder();
+        };
+    </script>
+</body>
+</html>

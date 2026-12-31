@@ -101,6 +101,12 @@ article{border:0;border-top:8px solid var(--c);border-radius:24px}
 @media(max-width:600px){.hero>div{padding:48px 28px 56px}}
 button.qr{position:relative;margin-top:84px}
 button.qr::before{content:"";position:absolute;left:8px;bottom:calc(100% + 6px);width:86px;height:86px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Cpath%20fill%3D%27none%27%20stroke%3D%27%23ffb52e%27%20stroke-width%3D%2710%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%20d%3D%27M18%2010Q72%2014%2060%2086M38%2068l22%2020%2018-24%27/%3E%3C/svg%3E") center/contain no-repeat}
+.wrap{max-width:1240px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:24px;align-items:start}
+#top{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;padding:16px;margin:0 0 56px}
+#top h2{font-size:22px}
+#topList{grid-template-columns:1fr;gap:8px}
+@media(max-width:800px){.layout{grid-template-columns:1fr}#top{order:-1;position:static;max-height:360px;margin:0}}
 </style>
 </head>
 <body>
@@ -121,16 +127,21 @@ button.qr::before{content:"";position:absolute;left:8px;bottom:calc(100% + 6px);
 </dialog>
 <main class="wrap">
   <nav id="tabs" aria-label="반 선택"></nav>
-  <section id="top" aria-labelledby="topTitle" hidden>
-    <h2 id="topTitle">🏆 인기 게시물 TOP 5</h2>
-    <ol id="topList"></ol>
-  </section>
+  
+  <div class="layout">
+  <div>
   <h2 id="title"></h2>
   <label class="only"><input type="checkbox" id="only"> 등록된 작품만 보기</label>
   <button type="button" class="btn" id="manage" style="margin-left:12px">작품 등록·삭제</button>
   <p id="none" class="empty" hidden>아직 등록된 작품이 없어요.</p>
   <p id="msg" role="status"></p>
   <div class="grid" id="grid"></div>
+  </div>
+  <aside id="top" aria-labelledby="topTitle" hidden>
+    <h2 id="topTitle">🏆 인기 게시물 TOP 10</h2>
+    <ol id="topList"></ol>
+  </aside>
+  </div>
 </main>
 <dialog id="pop" aria-label="작품 등록·삭제">
   <form method="dialog"><button class="btn">닫기</button></form>
@@ -241,6 +252,8 @@ async function loadLikes(){
     const res = await fetch(DB.replace(/\/$/, "") + "/likes.json");
     if (!res.ok) return;
     likes = await res.json() || {};
+    const seen = await fetch(DB.replace(/\/$/, "") + "/views.json");
+    if (seen.ok) views = await seen.json() || {};
     show(current);
   } catch (e) {}
 }
@@ -262,6 +275,27 @@ async function like(file, button){
   showTop();
 }
 
+let views = {};
+try { if (!DB) views = JSON.parse(localStorage.getItem("views")) || {}; } catch (e) {}
+const clicks = file => "클릭 " + (views[likeKey(file)] || 0) + "번";
+
+async function addClick(file){
+  const key = likeKey(file);
+  if (DB) {
+    try {
+      const res = await fetch(DB.replace(/\/$/, "") + "/views/" + key + ".json",
+        { method: "PUT", body: JSON.stringify({ ".sv": { increment: 1 } }) });
+      if (!res.ok) return;
+      views[key] = await res.json();
+    } catch (e) { return; }
+  } else {
+    views[key] = (views[key] || 0) + 1;
+    try { localStorage.setItem("views", JSON.stringify(views)); } catch (e) {}
+  }
+  document.querySelectorAll('[data-views="' + key + '"]').forEach(x => x.textContent = clicks(file));
+  showTop();
+}
+
 function showTop(){
   const all = [];
   classes.forEach((c, i) => {
@@ -275,12 +309,12 @@ function showTop(){
   all.sort((a, b) => count(b.file) - count(a.file));
   const list = document.getElementById("topList");
   list.replaceChildren();
-  all.slice(0, 5).forEach((w, rank) => {
+  all.slice(0, 10).forEach((w, rank) => {
     const b = el("button", "", el("li", "", list));
     b.type = "button";
     el("span", (rank + 1) + "위  ♥ " + count(w.file), b);
     el("strong", w.name, b);
-    el("span", w.group, b);
+    el("span", w.group + ", " + clicks(w.file), b);
     b.onclick = () => { show(w.i); play(w.index); };
   });
   document.getElementById("top").hidden = !all.length;
@@ -337,6 +371,10 @@ function show(i){
         .then(t => { note.textContent = notes[txt] = t.trim(); })
         .catch(() => {});
     }
+    const seen = el("p", clicks(file), card);
+    seen.className = "note";
+    seen.style.marginTop = "0";
+    seen.dataset.views = likeKey(file);
     const btn = el("button", "작품 실행하기", card);
     btn.className = "btn";
     btn.onclick = () => play(index);
@@ -361,6 +399,7 @@ function play(i){
   frame.src = work.file;
   stage.replaceChildren(frame);
   if (!viewer.open) viewer.showModal();
+  addClick(work.file);
 }
 document.getElementById("prev").onclick = () => play(playing - 1);
 document.getElementById("next").onclick = () => play(playing + 1);

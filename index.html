@@ -131,7 +131,7 @@ button.qr::before{content:"";position:absolute;left:8px;bottom:calc(100% + 6px);
   <div class="layout">
   <div>
   <h2 id="title"></h2>
-  <label class="only"><input type="checkbox" id="only"> 등록된 작품만 보기</label>
+  <label class="only"><input type="checkbox" id="only" checked> 등록된 작품만 보기</label>
   <button type="button" class="btn" id="manage" style="margin-left:12px">작품 등록·삭제</button>
   <p id="none" class="empty" hidden>아직 등록된 작품이 없어요.</p>
   <p id="msg" role="status"></p>
@@ -339,7 +339,7 @@ function show(i){
       continue;
     }
     const [name, file, img, txt] = work;
-    const title = c.folder === "선생님" ? name : name + " 학생의 작품";
+    const title = name;
     const index = playlist.push({title, file}) - 1;
 
     const thumb = el("div", "", card);

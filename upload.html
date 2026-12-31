@@ -18,6 +18,11 @@ h2{font:400 24px 'Jua',sans-serif;color:#164e7a;margin:40px 0 0}
 details{margin-top:32px}
 small{display:block;font-weight:400}
 a{color:#164e7a}
+body{background:#c8dae0;color:#6f5647}
+main{background:#f5ecdf;border-top-color:#f7956c}
+h1,h2,a{color:#7a6252}
+input,select,textarea{border-color:#e5d8c5}
+button{background:#f7956c}
 </style>
 </head>
 <body>
@@ -30,7 +35,7 @@ a{color:#164e7a}
     <option value="1반">늘봄1반</option><option value="2반">늘봄2반</option>
     <option value="3반">늘봄3반</option><option value="4반">늘봄4반</option>
     <option value="선생님">선생님</option></select></label>
-  <label>이름 또는 제목<input id="name" required maxlength="40" placeholder="학생 이름 (선생님은 작품 제목)"></label>
+  <label>작품 제목<input id="name" required maxlength="40" placeholder="예: 랜덤 초성 퀴즈"></label>
   <label>번호 (안 적어도 돼요)<input type="number" id="num" min="1" max="50"></label>
   <label>작품 설명 (안 적어도 돼요)<textarea id="desc" rows="3"></textarea></label>
   <label>강사 비밀번호<input type="password" id="pw" required></label>
@@ -148,7 +153,7 @@ $("save").onclick = async () => {
 $("f").onsubmit = async e => {
   e.preventDefault();
   const name = $("name").value.replace(/[\\/:*?"<>|#%]/g, "").trim().normalize();
-  if (!name) { $("msg").textContent = "이름을 다시 적어 주세요."; return; }
+  if (!name) { $("msg").textContent = "제목을 다시 적어 주세요."; return; }
   const num = $("num").value;
   const base = $("folder").value + "/" + (num ? num.padStart(2, "0") + "_" : "") + name;
   const desc = $("desc").value.trim();

@@ -35,16 +35,15 @@ button{background:#f7956c}
     <option value="1반">늘봄1반</option><option value="2반">늘봄2반</option>
     <option value="3반">늘봄3반</option><option value="4반">늘봄4반</option>
     <option value="선생님">선생님</option></select></label>
-  <label>작품 제목<input id="name" required maxlength="40" placeholder="예: 랜덤 초성 퀴즈"></label>
-  <label>번호 (안 적어도 돼요)<input type="number" id="num" min="1" max="50"></label>
+  <label>작품 제목<input id="name" autocomplete="off" required maxlength="40" placeholder="예: 랜덤 초성 퀴즈"></label>
   <label>작품 설명 (안 적어도 돼요)<textarea id="desc" rows="3"></textarea></label>
-  <label>강사 비밀번호<input type="password" id="pw" required></label>
+  <label>강사 비밀번호<input type="password" id="pw" autocomplete="new-password" required></label>
   <button id="go">등록하기</button>
 </form>
 <p id="msg" role="status"></p>
 <h2>작품 삭제</h2>
 <label>삭제할 작품 (위에서 고른 반)<select id="del"></select></label>
-<label>강사 비밀번호<input type="password" id="pw2"></label>
+<label>강사 비밀번호<input type="password" id="pw2" autocomplete="new-password"></label>
 <button type="button" id="rm">삭제하기</button>
 <details>
   <summary>처음 설정 · 비밀번호 바꾸기</summary>
@@ -154,8 +153,7 @@ $("f").onsubmit = async e => {
   e.preventDefault();
   const name = $("name").value.replace(/[\\/:*?"<>|#%]/g, "").trim().normalize();
   if (!name) { $("msg").textContent = "제목을 다시 적어 주세요."; return; }
-  const num = $("num").value;
-  const base = $("folder").value + "/" + (num ? num.padStart(2, "0") + "_" : "") + name;
+  const base = $("folder").value + "/" + name;
   const desc = $("desc").value.trim();
   $("go").disabled = true;
   $("msg").textContent = "올리는 중이에요...";
@@ -171,7 +169,7 @@ $("f").onsubmit = async e => {
     // 확인을 누르면 팝업 창도 닫아요.
     if (window !== window.parent) window.parent.document.getElementById("pop").close();
     else list();
-    ["file", "name", "num", "desc"].forEach(id => $(id).value = "");
+    ["file", "name", "desc"].forEach(id => $(id).value = "");
   } catch (err) {
     say(err.message);
   }

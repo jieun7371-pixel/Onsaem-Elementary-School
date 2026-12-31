@@ -113,6 +113,8 @@ button.qr::before{content:"";position:absolute;left:8px;bottom:calc(100% + 6px);
 #topList button{padding:8px 10px;border-radius:12px;font-size:13px;line-height:1.4}
 #topList span{font-size:11px}
 @media(max-width:800px){#top{max-height:none}}
+.layout{margin-top:32px}
+#tabs{margin:0 0 20px}
 </style>
 </head>
 <body>
@@ -132,10 +134,10 @@ button.qr::before{content:"";position:absolute;left:8px;bottom:calc(100% + 6px);
   <form method="dialog"><button class="btn">닫기</button></form>
 </dialog>
 <main class="wrap">
-  <nav id="tabs" aria-label="반 선택"></nav>
   
   <div class="layout">
   <div>
+  <nav id="tabs" aria-label="반 선택"></nav>
   <h2 id="title"></h2>
   <label class="only"><input type="checkbox" id="only" checked> 등록된 작품만 보기</label>
   <button type="button" class="btn" id="manage" style="margin-left:12px">작품 등록·삭제</button>

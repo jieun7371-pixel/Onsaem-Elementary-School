@@ -62,6 +62,12 @@ h1::before{content:"";position:absolute;inset:0;z-index:-1;background:#ffd2ae;bo
 h1::after{content:"";position:absolute;z-index:-1;right:-14px;top:-6px;width:46px;height:46px;border-radius:50%;background:#f9c80e}
 .intro{width:fit-content;max-width:100%;text-align:center}
 .intro p{margin-inline:auto}
+#pop{margin:auto;padding:12px;border:0;border-radius:24px;width:min(620px,96vw);height:90vh;max-height:none;overflow:hidden}
+#pop[open]{display:flex;flex-direction:column;gap:8px}
+#pop::backdrop{background:rgba(0,0,0,.6)}
+#pop form{text-align:right}
+#popBody{flex:1;min-height:0}
+#popBody iframe{width:100%;height:100%;border:0}
 </style>
 </head>
 <body>
@@ -84,11 +90,15 @@ h1::after{content:"";position:absolute;z-index:-1;right:-14px;top:-6px;width:46p
   <nav id="tabs" aria-label="반 선택"></nav>
   <h2 id="title"></h2>
   <label class="only"><input type="checkbox" id="only"> 등록된 작품만 보기</label>
-  <a class="btn" href="upload.html" target="_blank" rel="noopener" style="margin-left:12px">작품 등록·삭제</a>
+  <button type="button" class="btn" id="manage" style="margin-left:12px">작품 등록·삭제</button>
   <p id="none" class="empty" hidden>아직 등록된 작품이 없어요.</p>
   <p id="msg" role="status"></p>
   <div class="grid" id="grid"></div>
 </main>
+<dialog id="pop" aria-label="작품 등록·삭제">
+  <form method="dialog"><button class="btn">닫기</button></form>
+  <div id="popBody"></div>
+</dialog>
 <dialog id="viewer" aria-labelledby="vTitle">
   <div class="bar">
     <strong id="vTitle"></strong>
@@ -252,6 +262,18 @@ document.getElementById("next").onclick = () => play(playing + 1);
 document.getElementById("close").onclick = () => viewer.close();
 viewer.addEventListener("close", () => stage.replaceChildren()); // 닫으면 소리도 멈춰요
 onlyBox.onchange = () => show(current);
+
+const pop = document.getElementById("pop");
+const popBody = document.getElementById("popBody");
+document.getElementById("manage").onclick = () => {
+  const frame = document.createElement("iframe");
+  frame.title = "작품 등록·삭제";
+  frame.src = "upload.html";
+  popBody.replaceChildren(frame);
+  pop.showModal();
+};
+// 닫으면 입력한 비밀번호도 지워지고 목록을 다시 읽어요.
+pop.addEventListener("close", () => { popBody.replaceChildren(); load(); });
 
 classes.forEach((c, i) => {
   const b = el("button", c.title, tabs);

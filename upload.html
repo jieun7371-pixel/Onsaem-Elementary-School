@@ -23,7 +23,7 @@ a{color:#164e7a}
 <body>
 <main>
 <h1>작품 관리</h1>
-<a href="./">전시관으로 돌아가기</a>
+<a href="./" id="back">전시관으로 돌아가기</a>
 <form id="f">
   <label>HTML 작품 파일<input type="file" id="file" accept=".html,.htm" required></label>
   <label>반<select id="folder">
@@ -108,6 +108,7 @@ async function list(){
 }
 $("folder").onchange = list;
 list();
+if (window !== window.parent) $("back").hidden = true;
 
 $("rm").onclick = async () => {
   const name = $("del").value, folder = $("folder").value;

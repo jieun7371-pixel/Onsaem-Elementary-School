@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>메리 스타일 - 크리스마스 사람 꾸미기</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js 효과음 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+        @keyframes snowfall {
+            0% { transform: translateY(-10px) translateX(0); opacity: 0.9; }
+            100% { transform: translateY(360px) translateX(18px); opacity: 0.2; }
+        }
+        .snowflake {
+            position: absolute;
+            top: -12px;
+            color: white;
+            pointer-events: none;
+            animation: snowfall linear infinite;
+            text-shadow: 0 0 4px rgba(255,255,255,0.8);
+        }
+        .btn-game {
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+        }
+        .btn-game:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.2) !important;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-emerald-950 min-h-screen flex items-center justify-center p-2 sm:p-4 text-slate-800">
+
+    <!-- 메인 앱 컨테이너 -->
+    <div id="app" class="w-full max-w-md bg-white rounded-3xl shadow-2xl border-4 border-amber-300 overflow-hidden flex flex-col min-h-[680px] max-h-[95vh] relative">
+
+        <!-- 상단 헤더 -->
+        <header class="bg-gradient-to-r from-red-600 to-rose-600 px-4 py-3 text-white flex items-center justify-between border-b-4 border-amber-300 z-20">
+            <div>
+                <h1 class="font-jua text-xl leading-none flex items-center gap-1.5">
+                    <span>🎄</span>
+                    <span>메리 스타일</span>
+                </h1>
+                <p class="text-[11px] text-amber-100 mt-0.5">나만의 크리스마스 캐릭터 꾸미기</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <button id="btn-random" title="랜덤 코디"
+                    class="btn-game px-2.5 py-1.5 rounded-xl bg-amber-300 text-red-900 font-jua text-xs shadow-[0_3px_0_#b45309] flex items-center gap-1">
+                    <span>🎲</span>
+                    <span>랜덤</span>
+                </button>
+                <button id="btn-save" title="이미지 저장"
+                    class="btn-game px-2.5 py-1.5 rounded-xl bg-emerald-500 text-white font-jua text-xs shadow-[0_3px_0_#065f46] flex items-center gap-1">
+                    <span>📸</span>
+                    <span>저장</span>
+                </button>
+                <button id="sound-btn" class="w-8 h-8 rounded-full bg-white/20 border border-white/40 flex items-center justify-center text-sm">🔊</button>
+            </div>
+        </header>
+
+        <!-- 캐릭터 프리뷰 스테이지 -->
+        <div id="preview-stage" class="relative h-[320px] shrink-0 overflow-hidden flex items-center justify-center transition-all duration-500"
+             style="background: linear-gradient(to bottom, #1e3a8a 0%, #3b82f6 60%, #e0f2fe 100%);">
+            <!-- 눈 내리는 효과 레이어 -->
+            <div id="snow-layer" class="absolute inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+            <!-- 배경 소품 (트리 등) -->
+            <div id="bg-props" class="absolute inset-0 pointer-events-none"></div>
+
+            <!-- 캐릭터 SVG 컨테이너 -->
+            <div id="character-container" class="relative z-10 w-64 h-72 flex items-center justify-center drop-shadow-2xl">
+                <!-- JS로 SVG 렌더링 -->
+            </div>
+
+            <!-- 하단 알림 토스트 -->
+            <div id="toast" class="opacity-0 transition-opacity duration-300 absolute bottom-3 left-1/2 -translate-x-1/2 bg-slate-900/85 text-white text-xs font-bold px-4 py-1.5 rounded-full z-20 pointer-events-none">
+                저장되었습니다!
+            </div>
+        </div>
+
+        <!-- 카테고리 탭 -->
+        <nav class="bg-amber-50 border-y-2 border-amber-200 px-2 py-2 flex gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+            <button data-cat="outfit" class="cat-btn shrink-0 font-jua px-3 py-1.5 rounded-xl text-xs bg-red-600 text-white shadow">👗 옷</button>
+            <button data-cat="headband" class="cat-btn shrink-0 font-jua px-3 py-1.5 rounded-xl text-xs bg-white text-slate-700 border border-amber-200">🎀 머리띠/모자</button>
+            <button data-cat="hair" class="cat-btn shrink-0 font-jua px-3 py-1.5 rounded-xl text-xs bg-white text-slate-700 border border-amber-200">💇 머리 모양/색</button>
+            <button data-cat="eyes" class="cat-btn shrink-0 font-jua px-3 py-1.5 rounded-xl text-xs bg-white text-slate-700 border border-amber-200">👀 눈 색</button>
+            <button data-cat="expr" class="cat-btn shrink-0 font-jua px-3 py-1.5 rounded-xl text-xs bg-white text-slate-700 border border-amber-200">😊 표정</button>
+            <button data-cat="skin" class="cat-btn shrink-0 font-jua px-3 py-1.5 rounded-xl text-xs bg-white text-slate-700 border border-amber-200">✋ 피부색</button>
+            <button data-cat="bg" class="cat-btn shrink-0 font-jua px-3 py-1.5 rounded-xl text-xs bg-white text-slate-700 border border-amber-200">❄️ 배경</button>
+        </nav>
+
+        <!-- 옵션 선택 영역 -->
+        <main id="options-panel" class="flex-1 bg-slate-50 p-4 overflow-y-auto no-scrollbar flex flex-col gap-3">
+            <!-- JS로 선택 항목 렌더링 -->
+        </main>
+    </div>
+
+    <!-- 이미지 저장용 숨김 캔버스 -->
+    <canvas id="export-canvas" width="512" height="580" class="hidden"></canvas>
+
+    <script>
+        /**
+         * 커스터마이징 옵션 데이터
+         */
+        const OPTIONS = {
+            skins: [
+                { id: 'peach', name: '복숭아', hex: '#FDE2C8', blush: '#FCA5A5' },
+                { id: 'ivory', name: '밝은 피부', hex: '#FFF0E5', blush: '#FDA4AF' },
+                { id: 'warm',  name: '따뜻한 베이지', hex: '#F1C6A7', blush: '#F87171' },
+                { id: 'tan',   name: '구릿빛', hex: '#D8A17A', blush: '#EF4444' },
+                { id: 'cocoa', name: '코코아', hex: '#A46F4B', blush: '#DC2626' }
+            ],
+            hairStyles: [
+                { id: 'bob',    name: '단발머리', icon: '👧' },
+                { id: 'long',   name: '긴 생머리', icon: '👩' },
+                { id: 'twintail', name: '양갈래', icon: '🎀' },
+                { id: 'short',  name: '숏컷', icon: '👦' },
+                { id: 'curly',  name: '웨이브', icon: '🧑‍🦱' }
+            ],
+            hairColors: [
+                { id: 'brown',  name: '초코 브라운', hex: '#5C3A21' },
+                { id: 'black',  name: '밤하늘 검정', hex: '#1F2937' },
+                { id: 'gold',   name: '금발', hex: '#EAB308' },
+                { id: 'red',    name: '체리 레드', hex: '#B91C1C' },
+                { id: 'pink',   name: '딸기 핑크', hex: '#EC4899' },
+                { id: 'silver', name: '눈꽃 실버', hex: '#CBD5E1' },
+                { id: 'mint',   name: '민트', hex: '#10B981' },
+                { id: 'purple', name: '라벤더', hex: '#8B5CF6' }
+            ],
+            eyeColors: [
+                { id: 'dark',   name: '딥 브라운', hex: '#3B2F2F' },
+                { id: 'blue',   name: '아이스 블루', hex: '#2563EB' },
+                { id: 'green',  name: '에메랄드', hex: '#059669' },
+                { id: 'amber',  name: '골드 앰버', hex: '#D97706' },
+                { id: 'violet', name: '바이올렛', hex: '#7C3AED' },
+                { id: 'ruby',   name: '루비 레드', hex: '#DC2626' },
+                { id: 'sky',    name: '하늘색', hex: '#0284C7' }
+            ],
+            expressions: [
+                { id: 'smile', name: '해맑은 미소', icon: '😊' },
+                { id: 'wink',  name: '윙크', icon: '😉' },
+                { id: 'joy',   name: '신남', icon: '😄' },
+                { id: 'shy',   name: '수줍음', icon: '☺️' },
+                { id: 'surprised', name: '깜짝!', icon: '😮' }
+            ],
+            headbands: [
+                { id: 'none',      name: '없음', icon: '🚫' },
+                { id: 'santa',     name: '산타 모자', icon: '🎅' },
+                { id: 'reindeer',  name: '루돌프 뿔', icon: '🦌' },
+                { id: 'ribbon',    name: '왕 리본 머리띠', icon: '🎀' },
+                { id: 'holly',     name: '호랑가시 머리띠', icon: '🌿' },
+                { id: 'earmuffs',  name: '겨울 귀마개', icon: '🎧' }
+            ],
+            outfits: [
+                { id: 'santa_coat', name: '산타 코트', icon: '🧥', color: '#DC2626' },
+                { id: 'green_knit', name: '트리 니트', icon: '🧶', color: '#059669' },
+                { id: 'red_dress',  name: '벨벳 원피스', icon: '👗', color: '#BE123C' },
+                { id: 'navy_coat',  name: '네이비 더플코트', icon: '🧥', color: '#1E3A8A' },
+                { id: 'snow_hoodie', name: '눈사람 후드티', icon: '👕', color: '#F8FAFC' },
+                { id: 'gold_party', name: '골드 파티룩', icon: '✨', color: '#D97706' }
+            ],
+            bgs: [
+                { id: 'night',  name: '눈 오는 밤', icon: '🌙', css: 'linear-gradient(to bottom, #1e3a8a 0%, #3b82f6 65%, #e0f2fe 100%)' },
+                { id: 'warm',   name: '따뜻한 벽난로', icon: '🔥', css: 'linear-gradient(to bottom, #7c2d12 0%, #b45309 65%, #fef3c7 100%)' },
+                { id: 'forest', name: '트리 숲', icon: '🎄', css: 'linear-gradient(to bottom, #064e3b 0%, #059669 65%, #ecfdf5 100%)' },
+                { id: 'pink',   name: '겨울 파스텔', icon: '🎀', css: 'linear-gradient(to bottom, #9d174d 0%, #f472b6 65%, #fce7f3 100%)' }
+            ]
+        };
+
+        /**
+         * 현재 캐릭터 상태
+         */
+        let state = {
+            skin: 'peach',
+            hairStyle: 'bob',
+            hairColor: 'brown',
+            eyeColor: 'dark',
+            expr: 'smile',
+            headband: 'santa',
+            outfit: 'santa_coat',
+            bg: 'night',
+            soundOn: true
+        };
+
+        let activeCat = 'outfit';
+        let synth = null;
+
+        /**
+         * Tone.js 효과음
+         */
+        function playSound(type) {
+            if (!state.soundOn) return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                if (!synth) synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                const now = Tone.now();
+                if (type === 'pick') {
+                    synth.triggerAttackRelease('E5', '0.06', now);
+                } else if (type === 'random') {
+                    synth.triggerAttackRelease('C5', '0.06', now);
+                    synth.triggerAttackRelease('E5', '0.06', now + 0.06);
+                    synth.triggerAttackRelease('G5', '0.1', now + 0.12);
+                } else if (type === 'save') {
+                    synth.triggerAttackRelease('G5', '0.08', now);
+                    synth.triggerAttackRelease('C6', '0.2', now + 0.09);
+                }
+            } catch (e) {}
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.remove('opacity-0');
+            setTimeout(() => t.classList.add('opacity-0'), 1800);
+        }
+
+        /**
+         * 캐릭터 SVG 생성
+         */
+        function buildCharacterSVG() {
+            const skin = OPTIONS.skins.find(x => x.id === state.skin);
+            const hColor = OPTIONS.hairColors.find(x => x.id === state.hairColor).hex;
+            const eColor = OPTIONS.eyeColors.find(x => x.id === state.eyeColor).hex;
+
+            // 뒷머리
+            let backHair = '';
+            if (state.hairStyle === 'long') {
+                backHair = `<path d="M72 108 Q64 210 74 265 L186 265 Q196 210 188 108 Z" fill="${hColor}"/>`;
+            } else if (state.hairStyle === 'bob') {
+                backHair = `<path d="M72 110 Q66 175 80 198 L180 198 Q194 175 188 110 Z" fill="${hColor}"/>`;
+            } else if (state.hairStyle === 'twintail') {
+                backHair = `
+                    <path d="M76 116 Q42 160 48 232 Q62 240 74 205 Q78 160 88 124 Z" fill="${hColor}"/>
+                    <path d="M184 116 Q218 160 212 232 Q198 240 186 205 Q182 160 172 124 Z" fill="${hColor}"/>
+                    <circle cx="72" cy="118" r="8" fill="#EF4444"/>
+                    <circle cx="188" cy="118" r="8" fill="#EF4444"/>
+                `;
+            } else if (state.hairStyle === 'curly') {
+                backHair = `
+                    <circle cx="76" cy="148" r="24" fill="${hColor}"/>
+                    <circle cx="184" cy="148" r="24" fill="${hColor}"/>
+                    <circle cx="82" cy="186" r="22" fill="${hColor}"/>
+                    <circle cx="178" cy="186" r="22" fill="${hColor}"/>
+                    <rect x="76" y="110" width="108" height="80" rx="36" fill="${hColor}"/>
+                `;
+            }
+
+            // 앞머리
+            let frontHair = '';
+            if (state.hairStyle === 'short') {
+                frontHair = `<path d="M74 120 Q80 62 130 62 Q180 62 186 120 Q168 96 146 110 Q130 92 110 112 Q92 98 74 120 Z" fill="${hColor}"/>`;
+            } else {
+                frontHair = `<path d="M72 126 Q74 58 130 58 Q186 58 188 126 Q172 96 150 112 Q132 88 112 114 Q90 94 72 126 Z" fill="${hColor}"/>`;
+            }
+
+            // 눈 & 표정
+            let eyes = '';
+            let mouth = '';
+            if (state.expr === 'smile') {
+                eyes = `
+                    <circle cx="106" cy="134" r="10" fill="#fff"/>
+                    <circle cx="106" cy="135" r="7" fill="${eColor}"/>
+                    <circle cx="104" cy="132" r="2.5" fill="#fff"/>
+                    <circle cx="154" cy="134" r="10" fill="#fff"/>
+                    <circle cx="154" cy="135" r="7" fill="${eColor}"/>
+                    <circle cx="152" cy="132" r="2.5" fill="#fff"/>
+                `;
+                mouth = `<path d="M120 158 Q130 167 140 158" stroke="#7c2d12" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+            } else if (state.expr === 'wink') {
+                eyes = `
+                    <circle cx="106" cy="134" r="10" fill="#fff"/>
+                    <circle cx="106" cy="135" r="7" fill="${eColor}"/>
+                    <circle cx="104" cy="132" r="2.5" fill="#fff"/>
+                    <path d="M144 134 Q154 126 164 134" stroke="#2d2424" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                `;
+                mouth = `<path d="M122 158 Q131 166 139 156" stroke="#7c2d12" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+            } else if (state.expr === 'joy') {
+                eyes = `
+                    <path d="M96 135 Q106 124 116 135" stroke="#2d2424" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                    <path d="M144 135 Q154 124 164 135" stroke="#2d2424" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                `;
+                mouth = `<path d="M118 154 Q130 172 142 154 Z" fill="#ef4444" stroke="#7c2d12" stroke-width="2"/>`;
+            } else if (state.expr === 'shy') {
+                eyes = `
+                    <circle cx="106" cy="135" r="9" fill="#fff"/>
+                    <circle cx="106" cy="136" r="6.5" fill="${eColor}"/>
+                    <circle cx="104" cy="133" r="2.2" fill="#fff"/>
+                    <circle cx="154" cy="135" r="9" fill="#fff"/>
+                    <circle cx="154" cy="136" r="6.5" fill="${eColor}"/>
+                    <circle cx="152" cy="133" r="2.2" fill="#fff"/>
+                `;
+                mouth = `<path d="M124 160 Q130 156 136 160" stroke="#7c2d12" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+            } else {
+                // surprised
+                eyes = `
+                    <circle cx="106" cy="134" r="11" fill="#fff"/>
+                    <circle cx="106" cy="134" r="7" fill="${eColor}"/>
+                    <circle cx="103" cy="131" r="2.5" fill="#fff"/>
+                    <circle cx="154" cy="134" r="11" fill="#fff"/>
+                    <circle cx="154" cy="134" r="7" fill="${eColor}"/>
+                    <circle cx="151" cy="131" r="2.5" fill="#fff"/>
+                `;
+                mouth = `<ellipse cx="130" cy="160" rx="6" ry="7" fill="#ef4444" stroke="#7c2d12" stroke-width="2"/>`;
+            }
+
+            // 옷 SVG
+            let outfitSVG = '';
+            if (state.outfit === 'santa_coat') {
+                outfitSVG = `
+                    <path d="M78 205 L182 205 L202 292 L58 292 Z" fill="#dc2626"/>
+                    <rect x="122" y="205" width="16" height="87" fill="#ffffff"/>
+                    <rect x="74" y="200" width="112" height="18" rx="9" fill="#ffffff"/>
+                    <rect x="66" y="256" width="128" height="14" fill="#1f2937"/>
+                    <rect x="120" y="253" width="20" height="20" rx="4" fill="#fbbf24" stroke="#92400e" stroke-width="2"/>
+                `;
+            } else if (state.outfit === 'green_knit') {
+                outfitSVG = `
+                    <path d="M78 205 L182 205 L196 292 L64 292 Z" fill="#059669"/>
+                    <path d="M84 236 L176 236" stroke="#fbbf24" stroke-width="5" stroke-dasharray="10 6"/>
+                    <path d="M78 262 L182 262" stroke="#ffffff" stroke-width="6" stroke-dasharray="8 8"/>
+                    <polygon points="130,222 118,246 142,246" fill="#fef08a"/>
+                    <rect x="78" y="200" width="104" height="16" rx="8" fill="#047857"/>
+                `;
+            } else if (state.outfit === 'red_dress') {
+                outfitSVG = `
+                    <path d="M88 205 L172 205 L210 292 L50 292 Z" fill="#be123c"/>
+                    <path d="M90 205 Q130 232 170 205" fill="#fff"/>
+                    <circle cx="130" cy="226" r="7" fill="#fbbf24"/>
+                    <path d="M122 226 L112 238 M138 226 L148 238" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+                `;
+            } else if (state.outfit === 'navy_coat') {
+                outfitSVG = `
+                    <path d="M78 205 L182 205 L198 292 L62 292 Z" fill="#1e3a8a"/>
+                    <path d="M80 202 Q130 245 180 202" fill="#dc2626"/>
+                    <line x1="130" y1="226" x2="130" y2="292" stroke="#0f172a" stroke-width="3"/>
+                    <rect x="116" y="236" width="28" height="5" rx="2" fill="#fbbf24"/>
+                    <rect x="116" y="256" width="28" height="5" rx="2" fill="#fbbf24"/>
+                `;
+            } else if (state.outfit === 'snow_hoodie') {
+                outfitSVG = `
+                    <path d="M76 205 L184 205 L196 292 L64 292 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>
+                    <circle cx="130" cy="240" r="5" fill="#1f2937"/>
+                    <circle cx="130" cy="258" r="5" fill="#1f2937"/>
+                    <path d="M88 205 Q130 228 172 205" fill="#38bdf8"/>
+                `;
+            } else {
+                // gold_party
+                outfitSVG = `
+                    <path d="M80 205 L180 205 L204 292 L56 292 Z" fill="#d97706"/>
+                    <path d="M86 205 L130 248 L174 205" fill="#fef3c7"/>
+                    <circle cx="130" cy="250" r="7" fill="#dc2626"/>
+                    <path d="M62 280 L198 280" stroke="#fef08a" stroke-width="6" stroke-dasharray="10 6"/>
+                `;
+            }
+
+            // 머리띠 / 모자 SVG
+            let headbandSVG = '';
+            if (state.headband === 'santa') {
+                headbandSVG = `
+                    <path d="M76 82 Q125 18 184 62 Q196 72 198 92 L76 92 Z" fill="#dc2626"/>
+                    <circle cx="198" cy="96" r="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+                    <rect x="68" y="76" width="124" height="22" rx="11" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+                `;
+            } else if (state.headband === 'reindeer') {
+                headbandSVG = `
+                    <path d="M76 96 Q130 62 184 96" stroke="#78350f" stroke-width="6" fill="none"/>
+                    <path d="M96 74 L84 36 M89 54 L72 48 M91 46 L104 38" stroke="#92400e" stroke-width="7" stroke-linecap="round"/>
+                    <path d="M164 74 L176 36 M171 54 L188 48 M169 46 L156 38" stroke="#92400e" stroke-width="7" stroke-linecap="round"/>
+                    <ellipse cx="82" cy="76" rx="10" ry="6" transform="rotate(-20 82 76)" fill="#b45309"/>
+                    <ellipse cx="178" cy="76" rx="10" ry="6" transform="rotate(20 178 76)" fill="#b45309"/>
+                `;
+            } else if (state.headband === 'ribbon') {
+                headbandSVG = `
+                    <path d="M76 98 Q130 60 184 98" stroke="#dc2626" stroke-width="7" fill="none"/>
+                    <ellipse cx="110" cy="64" rx="22" ry="14" transform="rotate(-18 110 64)" fill="#ef4444" stroke="#991b1b" stroke-width="2"/>
+                    <ellipse cx="150" cy="64" rx="22" ry="14" transform="rotate(18 150 64)" fill="#ef4444" stroke="#991b1b" stroke-width="2"/>
+                    <circle cx="130" cy="68" r="10" fill="#fbbf24" stroke="#92400e" stroke-width="2"/>
+                `;
+            } else if (state.headband === 'holly') {
+                headbandSVG = `
+                    <path d="M76 98 Q130 62 184 98" stroke="#15803d" stroke-width="7" fill="none"/>
+                    <ellipse cx="112" cy="68" rx="14" ry="8" transform="rotate(-25 112 68)" fill="#16a34a"/>
+                    <ellipse cx="148" cy="68" rx="14" ry="8" transform="rotate(25 148 68)" fill="#16a34a"/>
+                    <circle cx="124" cy="72" r="6" fill="#dc2626"/>
+                    <circle cx="136" cy="72" r="6" fill="#dc2626"/>
+                    <circle cx="130" cy="64" r="6" fill="#ef4444"/>
+                `;
+            } else if (state.headband === 'earmuffs') {
+                headbandSVG = `
+                    <path d="M68 128 Q68 54 130 54 Q192 54 192 128" stroke="#dc2626" stroke-width="9" fill="none"/>
+                    <circle cx="68" cy="136" r="20" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
+                    <circle cx="192" cy="136" r="20" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
+                `;
+            }
+
+            return `
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 300" class="w-full h-full">
+                ${backHair}
+                <!-- 목 -->
+                <rect x="116" y="176" width="28" height="36" rx="8" fill="${skin.hex}"/>
+                <!-- 옷 -->
+                ${outfitSVG}
+                <!-- 귀 -->
+                <circle cx="76" cy="136" r="11" fill="${skin.hex}"/>
+                <circle cx="184" cy="136" r="11" fill="${skin.hex}"/>
+                <!-- 얼굴 -->
+                <circle cx="130" cy="130" r="54" fill="${skin.hex}"/>
+                <!-- 볼터치 -->
+                <ellipse cx="92" cy="148" rx="10" ry="6" fill="${skin.blush}" opacity="0.55"/>
+                <ellipse cx="168" cy="148" rx="10" ry="6" fill="${skin.blush}" opacity="0.55"/>
+                <!-- 눈 & 입 -->
+                ${eyes}
+                ${mouth}
+                <!-- 앞머리 -->
+                ${frontHair}
+                <!-- 머리띠/모자 -->
+                ${headbandSVG}
+            </svg>`;
+        }
+
+        /**
+         * 캐릭터 & 배경 갱신
+         */
+        function renderCharacter() {
+            document.getElementById('character-container').innerHTML = buildCharacterSVG();
+            const bgObj = OPTIONS.bgs.find(b => b.id === state.bg);
+            document.getElementById('preview-stage').style.background = bgObj.css;
+
+            const props = document.getElementById('bg-props');
+            props.innerHTML = bgObj.id === 'forest'
+                ? `<span class="absolute bottom-2 left-4 text-5xl opacity-90">🎄</span><span class="absolute bottom-2 right-4 text-5xl opacity-90">🎄</span>`
+                : bgObj.id === 'warm'
+                ? `<span class="absolute bottom-2 left-4 text-4xl opacity-90">🎁</span><span class="absolute bottom-2 right-4 text-4xl opacity-90">🧦</span>`
+                : `<span class="absolute bottom-2 left-4 text-4xl opacity-85">⛄</span><span class="absolute bottom-2 right-4 text-4xl opacity-85">🎁</span>`;
+        }
+
+        /**
+         * 눈 내리는 효과 초기화
+         */
+        function initSnow() {
+            const layer = document.getElementById('snow-layer');
+            layer.innerHTML = '';
+            for (let i = 0; i < 18; i++) {
+                const s = document.createElement('span');
+                s.className = 'snowflake';
+                s.textContent = i % 3 === 0 ? '❄' : '•';
+                s.style.left = `${Math.random() * 100}%`;
+                s.style.fontSize = `${8 + Math.random() * 12}px`;
+                s.style.animationDuration = `${3.5 + Math.random() * 4}s`;
+                s.style.animationDelay = `${Math.random() * 4}s`;
+                layer.appendChild(s);
+            }
+        }
+
+        /**
+         * 카테고리별 옵션 패널 렌더링
+         */
+        function renderOptions() {
+            const panel = document.getElementById('options-panel');
+            panel.innerHTML = '';
+
+            if (activeCat === 'outfit') {
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-3 gap-2.5';
+                OPTIONS.outfits.forEach(item => {
+                    const sel = state.outfit === item.id;
+                    const btn = document.createElement('button');
+                    btn.className = `btn-game p-3 rounded-2xl border-2 flex flex-col items-center gap-1 ${
+                        sel ? 'bg-red-50 border-red-500 shadow-md ring-2 ring-red-200' : 'bg-white border-slate-200'
+                    }`;
+                    btn.innerHTML = `<span class="text-2xl">${item.icon}</span><span class="text-xs font-bold text-slate-700">${item.name}</span>`;
+                    btn.onclick = () => { state.outfit = item.id; playSound('pick'); renderCharacter(); renderOptions(); };
+                    grid.appendChild(btn);
+                });
+                panel.appendChild(grid);
+            } else if (activeCat === 'headband') {
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-3 gap-2.5';
+                OPTIONS.headbands.forEach(item => {
+                    const sel = state.headband === item.id;
+                    const btn = document.createElement('button');
+                    btn.className = `btn-game p-3 rounded-2xl border-2 flex flex-col items-center gap-1 ${
+                        sel ? 'bg-red-50 border-red-500 shadow-md ring-2 ring-red-200' : 'bg-white border-slate-200'
+                    }`;
+                    btn.innerHTML = `<span class="text-2xl">${item.icon}</span><span class="text-xs font-bold text-slate-700">${item.name}</span>`;
+                    btn.onclick = () => { state.headband = item.id; playSound('pick'); renderCharacter(); renderOptions(); };
+                    grid.appendChild(btn);
+                });
+                panel.appendChild(grid);
+            } else if (activeCat === 'hair') {
+                const label1 = document.createElement('div');
+                label1.className = 'font-jua text-sm text-slate-700';
+                label1.textContent = '머리 모양';
+                panel.appendChild(label1);
+
+                const grid1 = document.createElement('div');
+                grid1.className = 'grid grid-cols-3 gap-2';
+                OPTIONS.hairStyles.forEach(item => {
+                    const sel = state.hairStyle === item.id;
+                    const btn = document.createElement('button');
+                    btn.className = `btn-game p-2.5 rounded-xl border-2 flex items-center justify-center gap-1.5 ${
+                        sel ? 'bg-red-50 border-red-500 shadow' : 'bg-white border-slate-200'
+                    }`;
+                    btn.innerHTML = `<span>${item.icon}</span><span class="text-xs font-bold">${item.name}</span>`;
+                    btn.onclick = () => { state.hairStyle = item.id; playSound('pick'); renderCharacter(); renderOptions(); };
+                    grid1.appendChild(btn);
+                });
+                panel.appendChild(grid1);
+
+                const label2 = document.createElement('div');
+                label2.className = 'font-jua text-sm text-slate-700 mt-2';
+                label2.textContent = '머리 색';
+                panel.appendChild(label2);
+
+                const grid2 = document.createElement('div');
+                grid2.className = 'grid grid-cols-4 gap-2';
+                OPTIONS.hairColors.forEach(item => {
+                    const sel = state.hairColor === item.id;
+                    const btn = document.createElement('button');
+                    btn.className = `btn-game p-2 rounded-xl border-2 flex flex-col items-center gap-1 ${
+                        sel ? 'border-red-500 bg-red-50 ring-2 ring-red-200' : 'border-slate-200 bg-white'
+                    }`;
+                    btn.innerHTML = `<div class="w-7 h-7 rounded-full border border-black/10 shadow-inner" style="background:${item.hex}"></div><span class="text-[10px] font-bold text-slate-600">${item.name}</span>`;
+                    btn.onclick = () => { state.hairColor = item.id; playSound('pick'); renderCharacter(); renderOptions(); };
+                    grid2.appendChild(btn);
+                });
+                panel.appendChild(grid2);
+            } else if (activeCat === 'eyes') {
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-4 gap-2.5';
+                OPTIONS.eyeColors.forEach(item => {
+                    const sel = state.eyeColor === item.id;
+                    const btn = document.createElement('button');
+                    btn.className = `btn-game p-2.5 rounded-2xl border-2 flex flex-col items-center gap-1.5 ${
+                        sel ? 'border-red-500 bg-red-50 ring-2 ring-red-200' : 'border-slate-200 bg-white'
+                    }`;
+                    btn.innerHTML = `<div class="w-8 h-8 rounded-full border-2 border-slate-300 shadow-inner" style="background:${item.hex}"></div><span class="text-[11px] font-bold text-slate-700">${item.name}</span>`;
+                    btn.onclick = () => { state.eyeColor = item.id; playSound('pick'); renderCharacter(); renderOptions(); };
+                    grid.appendChild(btn);
+                });
+                panel.appendChild(grid);
+            } else if (activeCat === 'expr') {
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-3 gap-2.5';
+                OPTIONS.expressions.forEach(item => {
+                    const sel = state.expr === item.id;
+                    const btn = document.createElement('button');
+                    btn.className = `btn-game p-3 rounded-2xl border-2 flex flex-col items-center gap-1 ${
+                        sel ? 'bg-red-50 border-red-500 shadow-md ring-2 ring-red-200' : 'bg-white border-slate-200'
+                    }`;
+                    btn.innerHTML = `<span class="text-2xl">${item.icon}</span><span class="text-xs font-bold text-slate-700">${item.name}</span>`;
+                    btn.onclick = () => { state.expr = item.id; playSound('pick'); renderCharacter(); renderOptions(); };
+                    grid.appendChild(btn);
+                });
+                panel.appendChild(grid);
+            } else if (activeCat === 'skin') {
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-3 gap-2.5';
+                OPTIONS.skins.forEach(item => {
+                    const sel = state.skin === item.id;
+                    const btn = document.createElement('button');
+                    btn.className = `btn-game p-3 rounded-2xl border-2 flex flex-col items-center gap-1.5 ${
+                        sel ? 'border-red-500 bg-red-50 ring-2 ring-red-200' : 'border-slate-200 bg-white'
+                    }`;
+                    btn.innerHTML = `<div class="w-9 h-9 rounded-full border border-black/10 shadow-inner" style="background:${item.hex}"></div><span class="text-xs font-bold text-slate-700">${item.name}</span>`;
+                    btn.onclick = () => { state.skin = item.id; playSound('pick'); renderCharacter(); renderOptions(); };
+                    grid.appendChild(btn);
+                });
+                panel.appendChild(grid);
+            } else if (activeCat === 'bg') {
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-2 gap-2.5';
+                OPTIONS.bgs.forEach(item => {
+                    const sel = state.bg === item.id;
+                    const btn = document.createElement('button');
+                    btn.className = `btn-game p-3 rounded-2xl border-2 flex items-center justify-center gap-2 text-white font-jua text-sm shadow ${
+                        sel ? 'border-amber-300 ring-4 ring-amber-200' : 'border-transparent'
+                    }`;
+                    btn.style.background = item.css;
+                    btn.innerHTML = `<span class="text-xl">${item.icon}</span><span class="drop-shadow">${item.name}</span>`;
+                    btn.onclick = () => { state.bg = item.id; playSound('pick'); renderCharacter(); renderOptions(); };
+                    grid.appendChild(btn);
+                });
+                panel.appendChild(grid);
+            }
+        }
+
+        /**
+         * 랜덤 코디
+         */
+        function randomizeAll() {
+            const pick = arr => arr[Math.floor(Math.random() * arr.length)].id;
+            state.skin = pick(OPTIONS.skins);
+            state.hairStyle = pick(OPTIONS.hairStyles);
+            state.hairColor = pick(OPTIONS.hairColors);
+            state.eyeColor = pick(OPTIONS.eyeColors);
+            state.expr = pick(OPTIONS.expressions);
+            state.headband = pick(OPTIONS.headbands);
+            state.outfit = pick(OPTIONS.outfits);
+            state.bg = pick(OPTIONS.bgs);
+            playSound('random');
+            renderCharacter();
+            renderOptions();
+            showToast('🎲 새로운 랜덤 코디 완성!');
+        }
+
+        /**
+         * 완성 캐릭터 PNG 저장
+         */
+        function saveAsImage() {
+            playSound('save');
+            const canvas = document.getElementById('export-canvas');
+            const ctx = canvas.getContext('2d');
+            // 배경 채우기
+            const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            if (state.bg === 'warm') { grad.addColorStop(0, '#7c2d12'); grad.addColorStop(1, '#fef3c7'); }
+            else if (state.bg === 'forest') { grad.addColorStop(0, '#064e3b'); grad.addColorStop(1, '#ecfdf5'); }
+            else if (state.bg === 'pink') { grad.addColorStop(0, '#9d174d'); grad.addColorStop(1, '#fce7f3'); }
+            else { grad.addColorStop(0, '#1e3a8a'); grad.addColorStop(1, '#e0f2fe'); }
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const svgStr = buildCharacterSVG();
+            const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const img = new Image();
+            img.onload = () => {
+                ctx.drawImage(img, 26, 20, 460, 530);
+                URL.revokeObjectURL(url);
+                const link = document.createElement('a');
+                link.download = 'christmas_character.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast('📸 PNG 이미지로 저장했어요!');
+            };
+            img.src = url;
+        }
+
+        // 이벤트 바인딩
+        document.querySelectorAll('.cat-btn').forEach(btn => {
+            btn.onclick = () => {
+                playSound('pick');
+                activeCat = btn.dataset.cat;
+                document.querySelectorAll('.cat-btn').forEach(b => {
+                    b.className = 'cat-btn shrink-0 font-jua px-3 py-1.5 rounded-xl text-xs bg-white text-slate-700 border border-amber-200';
+                });
+                btn.className = 'cat-btn shrink-0 font-jua px-3 py-1.5 rounded-xl text-xs bg-red-600 text-white shadow';
+                renderOptions();
+            };
+        });
+
+        document.getElementById('btn-random').onclick = randomizeAll;
+        document.getElementById('btn-save').onclick = saveAsImage;
+        document.getElementById('sound-btn').onclick = () => {
+            state.soundOn = !state.soundOn;
+            document.getElementById('sound-btn').textContent = state.soundOn ? '🔊' : '🔇';
+        };
+
+        window.onload = () => {
+            initSnow();
+            renderCharacter();
+            renderOptions();
+        };
+    </script>
+</body>
+</html>

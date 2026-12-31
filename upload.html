@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>작품 관리 - 온샘초등학교</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#fff;color:#6b574b;font:16px/1.6 'Noto Sans KR',sans-serif;word-break:keep-all}
+main{max-width:520px;margin:auto;background:#f7efe3;border-top:8px solid #6db562;border-radius:24px;padding:28px}
+h1{font:400 32px 'Jua',sans-serif;color:#164e7a;margin:0 0 12px}
+label{display:block;font-weight:700;margin-top:16px}
+input,select,textarea{width:100%;margin-top:4px;padding:10px 12px;border:2px solid #e5d8c5;border-radius:12px;font:inherit;background:#fff}
+button{width:100%;margin-top:24px;padding:12px;border:0;border-radius:999px;background:#ef7d22;color:#fff;font:400 20px 'Jua',sans-serif;cursor:pointer}
+button:disabled{opacity:.5}
+h2{font:400 24px 'Jua',sans-serif;color:#164e7a;margin:40px 0 0}
+details{margin-top:32px}
+small{display:block;font-weight:400}
+a{color:#164e7a}
+</style>
+</head>
+<body>
+<main>
+<h1>작품 관리</h1>
+<a href="./">전시관으로 돌아가기</a>
+<form id="f">
+  <label>HTML 작품 파일<input type="file" id="file" accept=".html,.htm" required></label>
+  <label>반<select id="folder">
+    <option value="1반">늘봄1반</option><option value="2반">늘봄2반</option>
+    <option value="3반">늘봄3반</option><option value="4반">늘봄4반</option>
+    <option value="선생님">선생님</option></select></label>
+  <label>이름 또는 제목<input id="name" required maxlength="40" placeholder="학생 이름 (선생님은 작품 제목)"></label>
+  <label>번호 (안 적어도 돼요)<input type="number" id="num" min="1" max="50"></label>
+  <label>작품 설명 (안 적어도 돼요)<textarea id="desc" rows="3"></textarea></label>
+  <label>강사 비밀번호<input type="password" id="pw" required></label>
+  <button id="go">등록하기</button>
+</form>
+<p id="msg" role="status"></p>
+<h2>작품 삭제</h2>
+<label>삭제할 작품 (위에서 고른 반)<select id="del"></select></label>
+<label>강사 비밀번호<input type="password" id="pw2"></label>
+<button type="button" id="rm">삭제하기</button>
+<details>
+  <summary>처음 설정 · 비밀번호 바꾸기</summary>
+  <label>GitHub 토큰<input type="password" id="token"></label>
+  <label>새 비밀번호 (12자 이상)<input type="password" id="new1" autocomplete="new-password"></label>
+  <label>새 비밀번호 확인<input type="password" id="new2" autocomplete="new-password"></label>
+  <button type="button" id="save">비밀번호 저장</button>
+</details>
+</main>
+<script>
+const API = "https://api.github.com/repos/jieun7371-pixel/Onsaem-Elementary-School/contents/";
+const $ = id => document.getElementById(id);
+
+function base64(buffer){
+  let s = "";
+  new Uint8Array(buffer).forEach(b => s += String.fromCharCode(b));
+  return btoa(s);
+}
+
+const url = path => API + path.split("/").map(encodeURIComponent).join("/");
+const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+const say = text => { $("msg").textContent = text; alert(text); };
+
+async function call(path, method, token, body){
+  const res = await fetch(url(path), {
+    method, cache: "no-store",
+    headers: token ? { Authorization: "Bearer " + token } : {},
+    body: body && JSON.stringify(body)
+  });
+  if (res.ok) return res.json();
+  if (res.status === 422) throw new Error("같은 이름의 작품이 이미 있어요. 이름을 바꿔 주세요.");
+  if ([401, 403, 404].includes(res.status)) throw new Error("저장소에 접근하지 못했어요. 토큰 만료나 권한을 확인해 주세요. (" + res.status + ")");
+  throw new Error("처리하지 못했어요. (오류 " + res.status + ")");
+}
+
+async function makeKey(password, salt){
+  const raw = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" },
+    raw, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+
+// 비밀번호가 맞아야만 토큰이 풀려요.
+async function unlock(password){
+  const res = await fetch(url("key.json"), { cache: "no-store", headers: { Accept: "application/vnd.github.raw+json" } });
+  if (!res.ok) throw new Error("먼저 '처음 설정'에서 비밀번호를 만들어 주세요.");
+  const k = await res.json();
+  try {
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(k.iv) }, await makeKey(password, bytes(k.salt)), bytes(k.data));
+    return new TextDecoder().decode(plain);
+  } catch (e) { throw new Error("비밀번호가 틀렸어요."); }
+}
+
+const put = (path, buffer, token) =>
+  call(path, "PUT", token, { message: "작품 등록: " + path, content: base64(buffer) });
+
+let files = [];
+async function list(){
+  const folder = $("folder").value;
+  $("del").replaceChildren();
+  try {
+    const found = await call(folder, "GET");
+    if (folder !== $("folder").value) return;
+    files = found;
+    files.filter(f => /\.html?$/i.test(f.name)).forEach(f => $("del").add(new Option(f.name, f.name)));
+  } catch (e) { $("msg").textContent = "작품 목록을 불러오지 못했어요."; }
+}
+$("folder").onchange = list;
+list();
+
+$("rm").onclick = async () => {
+  const name = $("del").value, folder = $("folder").value;
+  if (!name || !confirm(folder + "의 '" + name + "' 작품을 삭제할까요?")) return;
+  $("rm").disabled = true;
+  try {
+    const token = await unlock($("pw2").value);
+    const base = name.replace(/\.html?$/i, "");
+    const targets = files.filter(f => f.name === name ||
+      (f.name.replace(/\.[^.]+$/, "") === base && /\.(txt|png|jpe?g|gif|webp)$/i.test(f.name)));
+    for (const f of targets)
+      await call(folder + "/" + f.name, "DELETE", token, { message: "작품 삭제: " + f.name, sha: f.sha });
+    say("삭제했어요.");
+  } catch (e) { say(e.message); }
+  await list();
+  $("rm").disabled = false;
+};
+
+$("save").onclick = async () => {
+  const token = $("token").value.trim(), pw = $("new1").value;
+  if (!token || pw.length < 12 || pw !== $("new2").value)
+    return say("토큰을 넣고, 12자 이상 비밀번호를 똑같이 두 번 적어 주세요.");
+  $("save").disabled = true;
+  try {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await makeKey(pw, salt), new TextEncoder().encode(token));
+    let sha;
+    try { sha = (await call("key.json", "GET", token)).sha; } catch (e) {}
+    const json = JSON.stringify({ salt: base64(salt), iv: base64(iv), data: base64(data) });
+    await call("key.json", "PUT", token, { message: "강사 비밀번호 설정", content: base64(new TextEncoder().encode(json)), sha });
+    ["token", "new1", "new2"].forEach(id => $(id).value = "");
+    say("비밀번호를 저장했어요.");
+  } catch (e) { say(e.message); }
+  $("save").disabled = false;
+};
+
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  const name = $("name").value.replace(/[\\/:*?"<>|#%]/g, "").trim().normalize();
+  if (!name) { $("msg").textContent = "이름을 다시 적어 주세요."; return; }
+  const num = $("num").value;
+  const base = $("folder").value + "/" + (num ? num.padStart(2, "0") + "_" : "") + name;
+  const desc = $("desc").value.trim();
+  $("go").disabled = true;
+  $("msg").textContent = "올리는 중이에요...";
+  try {
+    const token = await unlock($("pw").value);
+    await put(base + ".html", await $("file").files[0].arrayBuffer(), token);
+    let done = "등록했어요! 1~2분 뒤 전시관을 새로고침해 주세요.";
+    if (desc) {
+      try { await put(base + ".txt", new TextEncoder().encode(desc), token); }
+      catch (x) { done = "작품은 등록했지만 설명은 저장하지 못했어요."; }
+    }
+    say(done);
+    list();
+    ["file", "name", "num", "desc"].forEach(id => $(id).value = "");
+  } catch (err) {
+    say(err.message);
+  }
+  $("go").disabled = false;
+};
+</script>
+</body>
+</html>

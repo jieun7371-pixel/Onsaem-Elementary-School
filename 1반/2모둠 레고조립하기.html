@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>레고 블록 조립하기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            min-height: 100%;
+            font-family: 'Jua', 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 55%, #1e3a5f 100%);
+            color: #f8fafc;
+        }
+        /* 레고 스터드(돌기) 질감 */
+        .brick-cell {
+            position: relative;
+            border-radius: 6px;
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+        .brick-placed {
+            box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.28), inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 3px 6px rgba(0, 0, 0, 0.3);
+        }
+        .brick-placed::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 52%;
+            height: 52%;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.25);
+            box-shadow: inset 0 -2px 3px rgba(0, 0, 0, 0.25), 0 2px 3px rgba(0, 0, 0, 0.2);
+        }
+        .brick-hint {
+            border: 2px dashed rgba(255, 255, 255, 0.55);
+            opacity: 0.45;
+        }
+        .brick-empty {
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+        }
+        .palette-btn.active {
+            transform: scale(1.08);
+            outline: 4px solid #fde047;
+            box-shadow: 0 0 18px rgba(253, 224, 71, 0.65);
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.09);
+            backdrop-filter: blur(12px);
+            border: 1.5px solid rgba(255, 255, 255, 0.2);
+        }
+        @keyframes pop {
+            0% { transform: scale(0.75); }
+            100% { transform: scale(1); }
+        }
+        .animate-pop {
+            animation: pop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-3 sm:p-5">
+
+    <!-- 상단 헤더 -->
+    <header class="w-full max-w-5xl flex items-center justify-between gap-2 mb-4">
+        <div class="flex items-center gap-2">
+            <span class="text-3xl">🧱</span>
+            <div>
+                <h1 class="text-2xl sm:text-3xl text-amber-300 leading-none">레고 블록 조립하기</h1>
+                <p class="text-xs text-slate-300 hidden sm:block">설명서를 보며 3분 안에 작품을 완성하세요!</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <div class="glass px-4 py-1.5 rounded-2xl text-center">
+                <div class="text-[11px] text-sky-300">남은 시간</div>
+                <div id="hud-timer" class="text-xl sm:text-2xl text-amber-300 leading-none">03:00</div>
+            </div>
+            <button onclick="showMenu()" class="glass px-4 py-2 rounded-2xl text-sm hover:bg-white/20 cursor-pointer">
+                목록
+            </button>
+        </div>
+    </header>
+
+    <!-- 1. 모델 선택 화면 -->
+    <section id="screen-menu" class="w-full max-w-4xl flex-1 flex flex-col justify-center">
+        <div class="text-center mb-6">
+            <h2 class="text-3xl sm:text-4xl text-white mb-2">어떤 레고를 만들어 볼까요?</h2>
+            <p class="text-slate-300">원하는 단계를 선택하면 제한 시간 <span class="text-amber-300">3분</span>이 시작됩니다!</p>
+        </div>
+
+        <div id="model-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- JS로 렌더링 -->
+        </div>
+    </section>
+
+    <!-- 2. 조립 화면 -->
+    <section id="screen-play" class="hidden w-full max-w-5xl flex-1 flex flex-col gap-4">
+
+        <!-- 현재 모델 정보 & 진행률 -->
+        <div class="glass rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span id="play-icon" class="text-2xl">✈️</span>
+                <span id="play-title" class="text-xl text-white">비행기</span>
+                <span id="play-level" class="text-xs px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 font-bold">1단계</span>
+            </div>
+            <div class="flex items-center gap-3 text-sm">
+                <span>완성도: <strong id="hud-progress" class="text-emerald-300">0%</strong></span>
+                <button onclick="toggleManualHint()" id="hint-btn" class="px-3 py-1 rounded-xl bg-indigo-500/70 hover:bg-indigo-500 text-xs cursor-pointer">
+                    가이드 ON
+                </button>
+                <button onclick="resetBoard()" class="px-3 py-1 rounded-xl bg-rose-500/60 hover:bg-rose-500 text-xs cursor-pointer">
+                    다시 놓기
+                </button>
+            </div>
+        </div>
+
+        <!-- 설명서 + 조립판 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+            <!-- 왼쪽: 설명서 (설계도) -->
+            <div class="glass rounded-3xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-lg text-sky-300">📘 조립 설명서</h3>
+                    <span class="text-xs text-slate-300">이 그림대로 똑같이 쌓아주세요</span>
+                </div>
+                <div id="manual-grid" class="grid gap-1 mx-auto max-w-xs sm:max-w-sm aspect-square p-2 rounded-2xl bg-slate-900/70 border border-white/15">
+                </div>
+            </div>
+
+            <!-- 오른쪽: 내 조립판 -->
+            <div class="glass rounded-3xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-lg text-amber-300">🛠️ 내 조립판</h3>
+                    <span class="text-xs text-slate-300">블록을 고른 뒤 칸을 터치하세요</span>
+                </div>
+                <div id="build-grid" class="grid gap-1 mx-auto max-w-xs sm:max-w-sm aspect-square p-2 rounded-2xl bg-slate-900/70 border border-white/15">
+                </div>
+            </div>
+        </div>
+
+        <!-- 하단 블록 색상 팔레트 -->
+        <div class="glass rounded-3xl p-4">
+            <div class="text-center text-xs text-slate-300 mb-2">사용할 블록 색상을 선택하세요 (지우개로 잘못 놓은 블록을 떼어낼 수 있어요)</div>
+            <div id="palette" class="flex flex-wrap justify-center gap-2 sm:gap-3">
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. 결과 모달 (클리어 / 시간 초과) -->
+    <div id="result-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="glass rounded-3xl p-8 max-w-md w-full text-center animate-pop border-amber-300/50">
+            <div id="res-icon" class="text-6xl mb-3">🎉</div>
+            <h2 id="res-title" class="text-3xl text-amber-300 mb-2">조립 완성!</h2>
+            <p id="res-desc" class="text-slate-200 mb-6 text-lg"></p>
+            <div class="flex gap-3">
+                <button onclick="showMenu()" class="flex-1 py-3 rounded-2xl bg-white/15 hover:bg-white/25 text-lg cursor-pointer">
+                    다른 모델 고르기
+                </button>
+                <button id="res-retry-btn" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-900 text-lg font-bold cursor-pointer">
+                    다시 하기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 블록 색상 정의 ---
+        const COLORS = {
+            R: { name: '빨강', hex: '#ef4444' },
+            B: { name: '파랑', hex: '#3b82f6' },
+            Y: { name: '노랑', hex: '#facc15' },
+            G: { name: '초록', hex: '#22c55e' },
+            W: { name: '흰색', hex: '#f8fafc' },
+            K: { name: '검정', hex: '#1e293b' },
+            O: { name: '주황', hex: '#f97316' },
+            C: { name: '하늘', hex: '#38bdf8' }
+        };
+
+        // --- 5가지 레고 모델 설명서 (8x8 그리드, '.'은 빈칸) ---
+        const MODELS = [
+            {
+                id: 'plane',
+                level: '1단계 · 쉬움',
+                name: '비행기',
+                icon: '✈️',
+                grid: [
+                    '...C....',
+                    '...CC...',
+                    'R..CCC..',
+                    'RRRRRRRR',
+                    'R..CCC..',
+                    '...CC...',
+                    '...C....',
+                    '........'
+                ]
+            },
+            {
+                id: 'car',
+                level: '2단계 · 보통',
+                name: '자동차',
+                icon: '🚗',
+                grid: [
+                    '........',
+                    '........',
+                    '..CCCC..',
+                    '.CRCCRC.',
+                    'RRRRRRRR',
+                    'RRRRRRRR',
+                    '.K....K.',
+                    '.K....K.'
+                ]
+            },
+            {
+                id: 'house',
+                level: '3단계 · 보통',
+                name: '작은 집',
+                icon: '🏠',
+                grid: [
+                    '...RR...',
+                    '..RRRR..',
+                    '.RRRRRR.',
+                    'RRRRRRRR',
+                    '.YCCCCY.',
+                    '.YYYYYY.',
+                    '.YYOOYY.',
+                    '.YYOOYY.'
+                ]
+            },
+            {
+                id: 'robot',
+                level: '4단계 · 도전',
+                name: '미니 로봇',
+                icon: '🤖',
+                grid: [
+                    '..R..R..',
+                    '..CCCC..',
+                    '..CKKC..',
+                    '.YBBBBY.',
+                    '.YBYYBY.',
+                    '..BBBB..',
+                    '..B..B..',
+                    '.KK..KK.'
+                ]
+            },
+            {
+                id: 'boat',
+                level: '5단계 · 달인',
+                name: '요트',
+                icon: '⛵',
+                grid: [
+                    '....W...',
+                    '...WW...',
+                    '..WWW...',
+                    '.WWWW...',
+                    '....K...',
+                    'OOOOOOOO',
+                    '.OOOOOO.',
+                    'CCCCCCCC'
+                ]
+            }
+        ];
+
+        const TIME_LIMIT = 180; // 3분 = 180초
+        let currentModel = null;
+        let playerGrid = [];
+        let selectedColor = 'R';
+        let showGuide = true;
+        let timeLeft = TIME_LIMIT;
+        let timerInterval = null;
+        let isFinished = false;
+
+        // UI 요소
+        const screenMenu = document.getElementById('screen-menu');
+        const screenPlay = document.getElementById('screen-play');
+        const hudTimer = document.getElementById('hud-timer');
+        const hudProgress = document.getElementById('hud-progress');
+        const manualGridEl = document.getElementById('manual-grid');
+        const buildGridEl = document.getElementById('build-grid');
+        const paletteEl = document.getElementById('palette');
+        const resultModal = document.getElementById('result-modal');
+
+        function formatTime(sec) {
+            const m = String(Math.floor(sec / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function renderMenu() {
+            const grid = document.getElementById('model-grid');
+            grid.innerHTML = MODELS.map(m => `
+                <button onclick="startModel('${m.id}')" class="glass rounded-3xl p-6 text-left hover:bg-white/15 transition-all cursor-pointer border-2 border-white/15 hover:border-amber-300/70">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-5xl">${m.icon}</span>
+                        <span class="text-xs px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-300/40">${m.level}</span>
+                    </div>
+                    <h3 class="text-2xl text-white mb-1">${m.name}</h3>
+                    <p class="text-xs text-slate-300">제한 시간 3분 · 설명서 포함</p>
+                </button>
+            `).join('');
+        }
+
+        window.showMenu = function() {
+            clearInterval(timerInterval);
+            resultModal.classList.add('hidden');
+            screenPlay.classList.add('hidden');
+            screenMenu.classList.remove('hidden');
+            hudTimer.textContent = '03:00';
+            hudTimer.className = 'text-xl sm:text-2xl text-amber-300 leading-none';
+        };
+
+        window.startModel = function(modelId) {
+            currentModel = MODELS.find(m => m.id === modelId);
+            isFinished = false;
+            timeLeft = TIME_LIMIT;
+            playerGrid = Array.from({ length: 8 }, () => Array(8).fill('.'));
+
+            // 모델에 쓰인 첫 번째 색상을 기본 선택
+            const usedColors = getUsedColors(currentModel.grid);
+            selectedColor = usedColors[0] || 'R';
+
+            document.getElementById('play-icon').textContent = currentModel.icon;
+            document.getElementById('play-title').textContent = currentModel.name;
+            document.getElementById('play-level').textContent = currentModel.level;
+
+            resultModal.classList.add('hidden');
+            screenMenu.classList.add('hidden');
+            screenPlay.classList.remove('hidden');
+
+            renderPalette(usedColors);
+            renderGrids();
+            updateProgress();
+            startTimer();
+        };
+
+        function getUsedColors(grid) {
+            const set = new Set();
+            grid.forEach(row => {
+                for (const ch of row) {
+                    if (ch !== '.') set.add(ch);
+                }
+            });
+            return Array.from(set);
+        }
+
+        function renderPalette(usedColors) {
+            let html = usedColors.map(code => {
+                const c = COLORS[code];
+                const active = selectedColor === code ? 'active' : '';
+                return `
+                    <button onclick="selectColor('${code}')" class="palette-btn ${active} flex items-center gap-2 px-3.5 py-2 rounded-2xl cursor-pointer text-sm border border-white/30" style="background:${c.hex}; color:${code === 'W' || code === 'Y' ? '#0f172a' : '#fff'}">
+                        <span>■</span><span>${c.name}</span>
+                    </button>
+                `;
+            }).join('');
+
+            // 지우개 버튼
+            html += `
+                <button onclick="selectColor('.')" class="palette-btn ${selectedColor === '.' ? 'active' : ''} flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-slate-700 text-white cursor-pointer text-sm border border-white/30">
+                    🧹 떼어내기
+                </button>
+            `;
+            paletteEl.innerHTML = html;
+        }
+
+        window.selectColor = function(code) {
+            selectedColor = code;
+            renderPalette(getUsedColors(currentModel.grid));
+        };
+
+        window.toggleManualHint = function() {
+            showGuide = !showGuide;
+            document.getElementById('hint-btn').textContent = showGuide ? '가이드 ON' : '가이드 OFF';
+            renderGrids();
+        };
+
+        window.resetBoard = function() {
+            if (isFinished) return;
+            playerGrid = Array.from({ length: 8 }, () => Array(8).fill('.'));
+            renderGrids();
+            updateProgress();
+        };
+
+        function renderGrids() {
+            manualGridEl.style.gridTemplateColumns = 'repeat(8, 1fr)';
+            buildGridEl.style.gridTemplateColumns = 'repeat(8, 1fr)';
+
+            let manualHtml = '';
+            let buildHtml = '';
+
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const target = currentModel.grid[r][c];
+                    const mine = playerGrid[r][c];
+
+                    // 설명서 칸
+                    if (target !== '.') {
+                        manualHtml += `<div class="brick-cell brick-placed" style="background:${COLORS[target].hex}"></div>`;
+                    } else {
+                        manualHtml += `<div class="brick-cell brick-empty"></div>`;
+                    }
+
+                    // 조립판 칸
+                    if (mine !== '.') {
+                        buildHtml += `<button onclick="placeBrick(${r},${c})" class="brick-cell brick-placed animate-pop cursor-pointer" style="background:${COLORS[mine].hex}"></button>`;
+                    } else if (showGuide && target !== '.') {
+                        buildHtml += `<button onclick="placeBrick(${r},${c})" class="brick-cell brick-hint cursor-pointer" style="background:${COLORS[target].hex}"></button>`;
+                    } else {
+                        buildHtml += `<button onclick="placeBrick(${r},${c})" class="brick-cell brick-empty hover:bg-white/10 cursor-pointer"></button>`;
+                    }
+                }
+            }
+
+            manualGridEl.innerHTML = manualHtml;
+            buildGridEl.innerHTML = buildHtml;
+        }
+
+        window.placeBrick = function(r, c) {
+            if (isFinished) return;
+            playerGrid[r][c] = selectedColor;
+            renderGrids();
+            updateProgress();
+        };
+
+        function updateProgress() {
+            let total = 0;
+            let matched = 0;
+            let extraWrong = 0;
+
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const target = currentModel.grid[r][c];
+                    const mine = playerGrid[r][c];
+                    if (target !== '.') {
+                        total++;
+                        if (mine === target) matched++;
+                    } else if (mine !== '.') {
+                        extraWrong++;
+                    }
+                }
+            }
+
+            const pct = Math.round((matched / total) * 100);
+            hudProgress.textContent = `${pct}%`;
+
+            if (matched === total && extraWrong === 0) {
+                finishGame(true);
+            }
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            hudTimer.textContent = formatTime(timeLeft);
+            hudTimer.className = 'text-xl sm:text-2xl text-amber-300 leading-none';
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                hudTimer.textContent = formatTime(Math.max(0, timeLeft));
+                if (timeLeft <= 30) {
+                    hudTimer.className = 'text-xl sm:text-2xl text-rose-400 leading-none';
+                }
+                if (timeLeft <= 0) {
+                    finishGame(false);
+                }
+            }, 1000);
+        }
+
+        function finishGame(isWin) {
+            isFinished = true;
+            clearInterval(timerInterval);
+
+            const icon = document.getElementById('res-icon');
+            const title = document.getElementById('res-title');
+            const desc = document.getElementById('res-desc');
+            const retryBtn = document.getElementById('res-retry-btn');
+
+            if (isWin) {
+                icon.textContent = '🏆';
+                title.textContent = `${currentModel.name} 완성!`;
+                desc.innerHTML = `남은 시간: <strong class="text-amber-300">${formatTime(timeLeft)}</strong><br>설명서대로 완벽하게 조립했어요!`;
+            } else {
+                icon.textContent = '⏰';
+                title.textContent = '시간 종료!';
+                desc.innerHTML = `3분이 지났어요.<br>조금만 더 서두르면 완성할 수 있어요!`;
+            }
+
+            retryBtn.onclick = () => startModel(currentModel.id);
+            resultModal.classList.remove('hidden');
+        }
+
+        window.onload = function() {
+            renderMenu();
+        };
+    </script>
+</body>
+</html>

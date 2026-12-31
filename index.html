@@ -74,6 +74,33 @@ h1::after{content:"";position:absolute;z-index:-1;right:-14px;top:-6px;width:46p
 #topList span{display:block;font-size:13px}
 .like{margin-left:8px;padding:7px 14px;border:2px solid #f26b7a;border-radius:999px;background:#fff;color:#d63c50;font-weight:700;cursor:pointer}
 .like:disabled{background:#ffe3e7;cursor:default}
+/* 수업 PPT 테마 */
+body{background:#fdfaf5;color:#6f5647}
+header{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%20%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%2724%27%20fill%3D%27%23ff914d%27/%3E%3Cpath%20stroke%3D%27%23ff914d%27%20stroke-width%3D%278%27%20stroke-linecap%3D%27round%27%20d%3D%27M50%206v12M50%2082v12M6%2050h12M82%2050h12M19%2019l9%209M72%2072l9%209M81%2019l-9%209M28%2072l-9%209%27/%3E%3C/svg%3E") left 3% top 24px/100px no-repeat,url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20220%20110%27%20%3E%3Cpath%20fill%3D%27%23ffcd57%27%20d%3D%27M8%2092h204l8%2016H0z%27/%3E%3Cpath%20fill%3D%27%2377b085%27%20d%3D%27M38%2068Q8%2050%2016%2030Q38%2042%2038%2068Q34%2030%2046%2014Q60%2040%2040%2068Q50%2042%2068%2040Q66%2062%2038%2068%27/%3E%3Cpath%20fill%3D%27%238a6b55%27%20d%3D%27M22%2066h34l-5%2027H27z%27/%3E%3Cg%20fill%3D%27%238a6b55%27%3E%3Ccircle%20cx%3D%2794%27%20cy%3D%2747%27%20r%3D%2711%27/%3E%3Ccircle%20cx%3D%27128%27%20cy%3D%2747%27%20r%3D%2711%27/%3E%3C/g%3E%3Ccircle%20cx%3D%27111%27%20cy%3D%2768%27%20r%3D%2725%27%20fill%3D%27%23c3a088%27/%3E%3Ccircle%20cx%3D%27111%27%20cy%3D%2768%27%20r%3D%2717%27%20fill%3D%27%23fff%27/%3E%3Cpath%20fill%3D%27none%27%20stroke%3D%27%23ffb52e%27%20stroke-width%3D%274%27%20d%3D%27M111%2057v11h-10%27/%3E%3Cg%20fill%3D%27%23c3a088%27%3E%3Cpath%20d%3D%27M156%2014h18v78h-18zM192%2016h18v76h-18z%27/%3E%3C/g%3E%3Cpath%20fill%3D%27%238a6b55%27%20d%3D%27M175%2014h15v78h-15z%27/%3E%3C/svg%3E") right 3% bottom 0/210px no-repeat,#c8dae0;border:0}
+.hero{justify-content:center;gap:40px;padding-top:40px;padding-bottom:120px}
+.hero>div{position:relative;isolation:isolate;padding:64px 90px 72px;text-align:center}
+.hero>div::before{content:"";position:absolute;inset:0;z-index:-1;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cg%20fill%3D%27%23f5ecdf%27%3E%3Cellipse%20cx%3D%2750%27%20cy%3D%2756%27%20rx%3D%2742%27%20ry%3D%2734%27/%3E%3Cellipse%20cx%3D%2720%27%20cy%3D%2752%27%20rx%3D%2720%27%20ry%3D%2727%27/%3E%3Cellipse%20cx%3D%2736%27%20cy%3D%2730%27%20rx%3D%2721%27%20ry%3D%2728%27/%3E%3Cellipse%20cx%3D%2765%27%20cy%3D%2729%27%20rx%3D%2723%27%20ry%3D%2729%27/%3E%3Cellipse%20cx%3D%2781%27%20cy%3D%2754%27%20rx%3D%2719%27%20ry%3D%2728%27/%3E%3Cellipse%20cx%3D%2738%27%20cy%3D%2775%27%20rx%3D%2723%27%20ry%3D%2723%27/%3E%3Cellipse%20cx%3D%2766%27%20cy%3D%2775%27%20rx%3D%2722%27%20ry%3D%2722%27/%3E%3C/g%3E%3C/svg%3E") center/100% 100% no-repeat}
+.school{color:#8a6355;font-size:clamp(22px,3vw,30px)}
+h1{color:#7a6252;font-size:clamp(30px,5vw,50px);padding:0;margin:0 0 18px}
+h1::before,h1::after{display:none}
+.intro{margin:auto;text-align:center}
+.hero .intro p:last-child{position:relative;margin:auto;background:#f7956c;color:#fff;border-radius:50px;padding:10px 34px;font:400 21px/1.5 'Jua',sans-serif}
+.intro p:last-child::after{content:"";position:absolute;right:28px;bottom:-9px;border-top:16px solid #f7956c;border-left:18px solid transparent}
+.qr,button.qr{background:#f5ecdf;color:#6f5647}
+.tab{background:#f5ecdf;color:#6f5647}
+.tab[aria-pressed=true]{background:#f7956c;color:#fff}
+h2{color:#7a6252}
+article,#top{background:#f5ecdf}
+article{border:0;border-top:8px solid var(--c);border-radius:24px}
+.thumb{background:#fff}
+.btn{background:#8a6b55;color:#fff}
+#topList button{background:#fff}
+#topList li:first-child button{background:#ffe7a8}
+.like{border:2px solid #f7956c;color:#d9643a}
+.like:disabled{background:#ffe3d7}
+@media(max-width:600px){.hero>div{padding:48px 28px 56px}}
+button.qr{position:relative;margin-top:84px}
+button.qr::before{content:"";position:absolute;left:8px;bottom:calc(100% + 6px);width:86px;height:86px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Cpath%20fill%3D%27none%27%20stroke%3D%27%23ffb52e%27%20stroke-width%3D%2710%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%20d%3D%27M18%2010Q72%2014%2060%2086M38%2068l22%2020%2018-24%27/%3E%3C/svg%3E") center/contain no-repeat}
 </style>
 </head>
 <body>

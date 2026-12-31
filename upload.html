@@ -163,7 +163,9 @@ $("f").onsubmit = async e => {
       catch (x) { done = "작품은 등록했지만 설명은 저장하지 못했어요."; }
     }
     say(done);
-    list();
+    // 확인을 누르면 팝업 창도 닫아요.
+    if (window !== window.parent) window.parent.document.getElementById("pop").close();
+    else list();
     ["file", "name", "num", "desc"].forEach(id => $(id).value = "");
   } catch (err) {
     say(err.message);

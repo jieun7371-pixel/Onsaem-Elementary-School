@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>운문 (運門)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            font-family: 'Gowun Batang', 'Noto Sans KR', serif;
+            background: radial-gradient(circle at 20% 20%, #2e1065 0%, #0f172a 45%, #020617 100%);
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        /* 몽환적인 오로라 배경 애니메이션 */
+        .aurora {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+        }
+        .aurora-blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.35;
+            animation: drift 14s ease-in-out infinite alternate;
+        }
+        .blob-1 {
+            width: 420px; height: 420px;
+            background: #7c3aed;
+            top: -80px; left: -60px;
+        }
+        .blob-2 {
+            width: 380px; height: 380px;
+            background: #0ea5e9;
+            bottom: -100px; right: -40px;
+            animation-delay: -5s;
+        }
+        .blob-3 {
+            width: 300px; height: 300px;
+            background: #ec4899;
+            top: 40%; left: 45%;
+            opacity: 0.22;
+            animation-delay: -9s;
+        }
+        @keyframes drift {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(40px, -30px) scale(1.15); }
+        }
+        /* 별빛 반짝임 */
+        .star {
+            position: fixed;
+            background: white;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: twinkle var(--dur, 3s) ease-in-out infinite alternate;
+            z-index: 0;
+        }
+        @keyframes twinkle {
+            0% { opacity: 0.15; transform: scale(0.8); }
+            100% { opacity: 0.9; transform: scale(1.2); }
+        }
+        /* 문(Door) 디자인 */
+        .door-card {
+            position: relative;
+            background: linear-gradient(180deg, rgba(167, 139, 250, 0.22) 0%, rgba(30, 27, 75, 0.85) 100%);
+            border: 2px solid rgba(216, 180, 254, 0.45);
+            border-radius: 999px 999px 18px 18px;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5), inset 0 0 25px rgba(192, 132, 252, 0.25);
+            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+        }
+        .door-card:hover:not(:disabled) {
+            transform: translateY(-10px) scale(1.03);
+            border-color: #fde047;
+            box-shadow: 0 20px 50px rgba(250, 204, 21, 0.25), inset 0 0 35px rgba(253, 224, 71, 0.25);
+        }
+        .door-card:active:not(:disabled) {
+            transform: translateY(-3px) scale(0.98);
+        }
+        .door-card.real-open {
+            background: linear-gradient(180deg, #fef08a 0%, #38bdf8 55%, #1e1b4b 100%);
+            border-color: #fef08a;
+            box-shadow: 0 0 60px rgba(254, 240, 138, 0.75);
+            transform: scale(1.06);
+        }
+        .door-card.fake-open {
+            background: linear-gradient(180deg, #450a0a 0%, #09090b 100%);
+            border-color: #ef4444;
+            box-shadow: 0 0 40px rgba(239, 68, 68, 0.55);
+            animation: shake 0.45s ease-in-out;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-10px); }
+            40% { transform: translateX(10px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .glass {
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(12px);
+            border: 1.5px solid rgba(255, 255, 255, 0.16);
+        }
+        @keyframes fadeUp {
+            0% { opacity: 0; transform: translateY(18px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .fade-up {
+            animation: fadeUp 0.6s ease forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 relative">
+
+    <!-- 몽환적인 배경 오로라 -->
+    <div class="aurora">
+        <div class="aurora-blob blob-1"></div>
+        <div class="aurora-blob blob-2"></div>
+        <div class="aurora-blob blob-3"></div>
+    </div>
+    <div id="star-field"></div>
+
+    <!-- 메인 래퍼 -->
+    <div class="relative z-10 w-full max-w-3xl flex flex-col items-center">
+
+        <!-- 상단 HUD -->
+        <header class="w-full flex items-center justify-between gap-2 mb-5 px-1">
+            <div class="glass px-4 py-2 rounded-2xl">
+                <div class="text-[11px] text-purple-200">현재 문</div>
+                <div class="text-xl sm:text-2xl font-bold text-amber-200">
+                    <span id="hud-stage">1</span> <span class="text-sm text-slate-300">/ 25</span>
+                </div>
+            </div>
+
+            <div class="text-center">
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-widest text-white drop-shadow-lg">운문 (運門)</h1>
+            </div>
+
+            <div class="glass px-4 py-2 rounded-2xl text-right">
+                <div class="text-[11px] text-sky-200">최고 기록</div>
+                <div class="text-xl sm:text-2xl font-bold text-sky-300"><span id="hud-best">1</span>단계</div>
+            </div>
+        </header>
+
+        <!-- 1. 시작 화면 -->
+        <section id="screen-start" class="glass rounded-3xl p-8 sm:p-10 text-center w-full max-w-xl fade-up">
+            <div class="text-5xl mb-4">🌙</div>
+            <h2 class="text-3xl sm:text-4xl font-bold text-amber-200 mb-3">꿈의 회랑에 오신 것을 환영합니다</h2>
+            <p class="text-slate-200 text-base sm:text-lg leading-relaxed mb-7">
+                당신 앞에는 <span class="text-purple-300 font-bold">세 개의 문</span>이 놓여 있습니다.<br>
+                오직 <span class="text-amber-300 font-bold">하나만이 진짜 문</span>이며, 둘은 환상입니다.<br>
+                가짜 문을 열면 <span class="text-rose-300 font-bold">처음부터</span> 다시 시작됩니다.<br>
+                스물다섯 개의 문을 통과하면 당신만의 엔딩이 열립니다.
+            </p>
+            <button onclick="startGame()" class="px-10 py-4 rounded-2xl bg-gradient-to-r from-purple-500 via-indigo-500 to-sky-500 hover:brightness-110 text-white text-xl font-bold shadow-xl transition-all cursor-pointer">
+                첫 번째 문으로 향하기
+            </button>
+            <div class="mt-4 text-xs text-slate-400">
+                총 도전 횟수: <span id="start-attempts" class="text-slate-200 font-bold">0</span>회
+            </div>
+        </section>
+
+        <!-- 2. 게임 진행 화면 (3개의 문) -->
+        <section id="screen-play" class="hidden w-full flex flex-col items-center">
+            <!-- 진행도 바 -->
+            <div class="w-full max-w-xl h-2.5 bg-slate-900/70 rounded-full overflow-hidden mb-5 border border-white/15">
+                <div id="progress-bar" class="h-full bg-gradient-to-r from-purple-400 via-sky-300 to-amber-300 transition-all duration-500" style="width: 4%"></div>
+            </div>
+
+            <!-- 분위기 문구 -->
+            <p id="stage-message" class="text-lg sm:text-xl text-purple-100 text-center mb-6 min-h-[28px] drop-shadow">
+                어느 문이 진짜일까요? 마음을 고요히 하고 선택하세요.
+            </p>
+
+            <!-- 3개의 문 -->
+            <div class="grid grid-cols-3 gap-3 sm:gap-6 w-full max-w-2xl px-1">
+                <button onclick="chooseDoor(0)" id="door-0" class="door-card h-56 sm:h-72 flex flex-col items-center justify-center p-3">
+                    <span class="text-3xl sm:text-4xl mb-3 opacity-90" id="door-icon-0">✦</span>
+                    <span class="text-base sm:text-lg font-bold tracking-widest text-purple-100">첫째 문</span>
+                    <div class="w-3 h-3 sm:w-4 sm:h-4 rounded-full bg-amber-300/90 mt-5 shadow-md"></div>
+                </button>
+
+                <button onclick="chooseDoor(1)" id="door-1" class="door-card h-56 sm:h-72 flex flex-col items-center justify-center p-3">
+                    <span class="text-3xl sm:text-4xl mb-3 opacity-90" id="door-icon-1">☾</span>
+                    <span class="text-base sm:text-lg font-bold tracking-widest text-purple-100">둘째 문</span>
+                    <div class="w-3 h-3 sm:w-4 sm:h-4 rounded-full bg-amber-300/90 mt-5 shadow-md"></div>
+                </button>
+
+                <button onclick="chooseDoor(2)" id="door-2" class="door-card h-56 sm:h-72 flex flex-col items-center justify-center p-3">
+                    <span class="text-3xl sm:text-4xl mb-3 opacity-90" id="door-icon-2">✧</span>
+                    <span class="text-base sm:text-lg font-bold tracking-widest text-purple-100">셋째 문</span>
+                    <div class="w-3 h-3 sm:w-4 sm:h-4 rounded-full bg-amber-300/90 mt-5 shadow-md"></div>
+                </button>
+            </div>
+
+            <div class="mt-6 text-xs text-slate-300 glass px-4 py-1.5 rounded-full">
+                도전 횟수: <span id="hud-attempts" class="text-amber-200 font-bold">0</span>회
+            </div>
+        </section>
+
+        <!-- 3. 25단계 클리어 랜덤 엔딩 화면 -->
+        <section id="screen-ending" class="hidden glass rounded-3xl p-8 sm:p-10 text-center w-full max-w-xl fade-up">
+            <div class="text-xs tracking-widest text-amber-300 mb-2" id="ending-code">ENDING 1 / 5</div>
+            <div class="text-6xl mb-4" id="ending-icon">🌌</div>
+            <h2 class="text-3xl sm:text-4xl font-bold text-amber-200 mb-4" id="ending-title">엔딩 제목</h2>
+            <p class="text-slate-100 text-base sm:text-lg leading-relaxed mb-7 whitespace-pre-line" id="ending-text"></p>
+            <div class="text-sm text-purple-200 mb-6">
+                총 <span id="ending-attempts" class="text-amber-300 font-bold">1</span>번의 도전 끝에 도달했습니다.
+            </div>
+            <button onclick="startGame()" class="px-9 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-purple-500 text-slate-900 font-bold text-lg shadow-xl cursor-pointer hover:brightness-110 transition-all">
+                다시 꿈의 문 열기
+            </button>
+        </section>
+
+    </div>
+
+    <script>
+        // --- 5가지 랜덤 엔딩 데이터 ---
+        const ENDINGS = [
+            {
+                code: "ENDING I · 각성",
+                icon: "🌅",
+                title: "새벽빛 속으로",
+                text: "스물다섯 번째 문 너머로 따뜻한 아침 햇살이 쏟아집니다.\n길고 아득했던 꿈에서 눈을 뜬 당신은,\n오늘 하루가 유난히 행운으로 가득할 것 같다는 예감이 듭니다."
+            },
+            {
+                code: "ENDING II · 은하수",
+                icon: "🌌",
+                title: "별들의 정원",
+                text: "문을 열자 끝없는 은하수가 발아래로 펼쳐집니다.\n수많은 별빛이 당신의 이름을 부르며\n세상에서 가장 고요한 우주의 주인이 되었음을 축복합니다."
+            },
+            {
+                code: "ENDING III · 귀환",
+                icon: "🏡",
+                title: "가장 그리웠던 곳",
+                text: "화려한 환상 끝에 열린 마지막 문은\n놀랍게도 익숙하고 포근한 집 앞이었습니다.\n비로소 당신은 운명보다 소중한 것이 일상이었음을 깨닫습니다."
+            },
+            {
+                code: "ENDING IV · 영원",
+                icon: "⏳",
+                title: "멈춰버린 황혼",
+                text: "보랏빛 노을이 영원히 지지 않는 정원에 도착했습니다.\n이곳에서는 실패도, 초조함도 사라집니다.\n당신은 그저 바람과 음악 속에서 영원히 쉬어가기로 합니다."
+            },
+            {
+                code: "ENDING V · 선택",
+                icon: "🗝️",
+                title: "운명의 열쇠",
+                text: "마지막 문 앞에는 작은 황금 열쇠 하나만 놓여 있었습니다.\n당신은 이제 더 이상 문 뒤를 두려워하지 않습니다.\n어디든 열 수 있는 열쇠가 이미 당신의 손안에 있기 때문입니다."
+            }
+        ];
+
+        const STAGE_PROMPTS = [
+            "어느 문이 진짜일까요? 마음을 고요히 하고 선택하세요.",
+            "잔잔한 빛이 세 문 사이를 스치고 지나갑니다.",
+            "당신의 직감이 조용히 속삭이고 있습니다.",
+            "거짓은 언제나 진짜와 똑같은 모습을 하고 있습니다.",
+            "숨을 고르고, 가장 끌리는 문을 열어보세요."
+        ];
+
+        const MAX_STAGE = 25;
+        let currentStage = 1;
+        let realDoorIndex = 0;
+        let isAnimating = false;
+
+        let bestStage = parseInt(localStorage.getItem('unmun_best_stage')) || 1;
+        let attempts = parseInt(localStorage.getItem('unmun_attempts')) || 0;
+
+        // UI 요소
+        const screenStart = document.getElementById('screen-start');
+        const screenPlay = document.getElementById('screen-play');
+        const screenEnding = document.getElementById('screen-ending');
+        const hudStage = document.getElementById('hud-stage');
+        const hudBest = document.getElementById('hud-best');
+        const hudAttempts = document.getElementById('hud-attempts');
+        const startAttempts = document.getElementById('start-attempts');
+        const progressBar = document.getElementById('progress-bar');
+        const stageMessage = document.getElementById('stage-message');
+
+        // 배경 별빛 생성
+        function createStars() {
+            const field = document.getElementById('star-field');
+            for (let i = 0; i < 45; i++) {
+                const s = document.createElement('div');
+                s.className = 'star';
+                const size = Math.random() * 2.5 + 1;
+                s.style.width = `${size}px`;
+                s.style.height = `${size}px`;
+                s.style.left = `${Math.random() * 100}vw`;
+                s.style.top = `${Math.random() * 100}vh`;
+                s.style.setProperty('--dur', `${Math.random() * 3 + 2}s`);
+                field.appendChild(s);
+            }
+        }
+
+        function updateHUD() {
+            hudStage.textContent = currentStage;
+            hudBest.textContent = bestStage;
+            hudAttempts.textContent = attempts;
+            startAttempts.textContent = attempts;
+            const pct = Math.min(100, (currentStage / MAX_STAGE) * 100);
+            progressBar.style.width = `${pct}%`;
+        }
+
+        function prepareStage() {
+            realDoorIndex = Math.floor(Math.random() * 3);
+            isAnimating = false;
+            stageMessage.textContent = STAGE_PROMPTS[Math.floor(Math.random() * STAGE_PROMPTS.length)];
+            stageMessage.className = "text-lg sm:text-xl text-purple-100 text-center mb-6 min-h-[28px] drop-shadow";
+
+            for (let i = 0; i < 3; i++) {
+                const btn = document.getElementById(`door-${i}`);
+                btn.disabled = false;
+                btn.className = 'door-card h-56 sm:h-72 flex flex-col items-center justify-center p-3';
+            }
+            updateHUD();
+        }
+
+        window.startGame = function() {
+            currentStage = 1;
+            attempts += 1;
+            localStorage.setItem('unmun_attempts', attempts);
+
+            screenStart.classList.add('hidden');
+            screenEnding.classList.add('hidden');
+            screenPlay.classList.remove('hidden');
+
+            prepareStage();
+        };
+
+        window.chooseDoor = function(index) {
+            if (isAnimating) return;
+            isAnimating = true;
+
+            // 버튼 잠금
+            for (let i = 0; i < 3; i++) {
+                document.getElementById(`door-${i}`).disabled = true;
+            }
+
+            const chosenBtn = document.getElementById(`door-${index}`);
+
+            if (index === realDoorIndex) {
+                // 진짜 문 성공!
+                chosenBtn.classList.add('real-open');
+                stageMessage.textContent = `진짜 문이었습니다! 빛이 당신을 다음 회랑으로 이끕니다.`;
+                stageMessage.className = "text-lg sm:text-xl text-amber-200 font-bold text-center mb-6 min-h-[28px] drop-shadow";
+
+                setTimeout(() => {
+                    if (currentStage >= MAX_STAGE) {
+                        showRandomEnding();
+                    } else {
+                        currentStage += 1;
+                        if (currentStage > bestStage) {
+                            bestStage = currentStage;
+                            localStorage.setItem('unmun_best_stage', bestStage);
+                        }
+                        prepareStage();
+                    }
+                }, 650);
+            } else {
+                // 가짜 문 -> 처음(1단계)으로 돌아감
+                chosenBtn.classList.add('fake-open');
+                document.getElementById(`door-${realDoorIndex}`).classList.add('real-open');
+                stageMessage.textContent = `가짜 문이었습니다... 환상이 흩어지며 처음으로 돌아갑니다.`;
+                stageMessage.className = "text-lg sm:text-xl text-rose-300 font-bold text-center mb-6 min-h-[28px] drop-shadow";
+
+                setTimeout(() => {
+                    currentStage = 1;
+                    attempts += 1;
+                    localStorage.setItem('unmun_attempts', attempts);
+                    prepareStage();
+                }, 1100);
+            }
+        };
+
+        function showRandomEnding() {
+            bestStage = MAX_STAGE;
+            localStorage.setItem('unmun_best_stage', bestStage);
+            updateHUD();
+
+            const ending = ENDINGS[Math.floor(Math.random() * ENDINGS.length)];
+            document.getElementById('ending-code').textContent = ending.code;
+            document.getElementById('ending-icon').textContent = ending.icon;
+            document.getElementById('ending-title').textContent = ending.title;
+            document.getElementById('ending-text').textContent = ending.text;
+            document.getElementById('ending-attempts').textContent = attempts;
+
+            screenPlay.classList.add('hidden');
+            screenEnding.classList.remove('hidden');
+        }
+
+        window.onload = function() {
+            createStars();
+            updateHUD();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>랜덤 주제 초성 퀴즈</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            min-height: 100%;
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
+            color: #f8fafc;
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(14px);
+            border: 1.5px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+        }
+        .chosung-box {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(168, 85, 247, 0.25));
+            border: 2px solid rgba(196, 181, 253, 0.5);
+            letter-spacing: 0.22em;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.85); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <div class="w-full max-w-2xl">
+        <!-- 상단 타이틀 바 -->
+        <header class="flex items-center justify-between mb-4 px-1">
+            <div class="flex items-center gap-2">
+                <span class="text-3xl">🧠</span>
+                <h1 class="font-jua text-2xl sm:text-3xl text-amber-300">랜덤 초성 퀴즈</h1>
+            </div>
+            <div class="glass px-3.5 py-1.5 rounded-full text-xs sm:text-sm text-indigo-200 flex items-center gap-2">
+                <span>남은 주제</span>
+                <span id="remaining-topics-badge" class="font-bold text-amber-300">100 / 100</span>
+            </div>
+        </header>
+
+        <!-- 메인 컨테이너 -->
+        <main id="app-card" class="glass rounded-3xl p-6 sm:p-8">
+
+            <!-- 1. 시작 화면 (난이도 선택) -->
+            <section id="screen-start" class="text-center animate-pop">
+                <div class="text-5xl mb-3">🎯</div>
+                <h2 class="font-jua text-3xl sm:text-4xl text-white mb-2">난이도를 선택하세요!</h2>
+                <p class="text-slate-300 text-sm sm:text-base mb-6">
+                    매 판마다 <span class="text-amber-300 font-bold">100가지 주제</span> 중 하나가 중복 없이 랜덤 출제됩니다.<br>
+                    각 단계는 <span class="text-sky-300 font-bold">5문제</span>이며, 난이도가 오를수록 제한 시간이 5초씩 줄어듭니다.
+                </p>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+                    <button onclick="startGame(1)" class="p-4 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/35 border-2 border-emerald-400/60 transition-all cursor-pointer text-left flex items-center justify-between">
+                        <div>
+                            <div class="font-jua text-xl text-emerald-300">1단계 · 쉬움</div>
+                            <div class="text-xs text-slate-300">5문제 / 기본 힌트</div>
+                        </div>
+                        <span class="font-jua text-2xl text-white">60초</span>
+                    </button>
+
+                    <button onclick="startGame(2)" class="p-4 rounded-2xl bg-sky-500/20 hover:bg-sky-500/35 border-2 border-sky-400/60 transition-all cursor-pointer text-left flex items-center justify-between">
+                        <div>
+                            <div class="font-jua text-xl text-sky-300">2단계 · 보통</div>
+                            <div class="text-xs text-slate-300">5문제 / -5초</div>
+                        </div>
+                        <span class="font-jua text-2xl text-white">55초</span>
+                    </button>
+
+                    <button onclick="startGame(3)" class="p-4 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border-2 border-amber-400/60 transition-all cursor-pointer text-left flex items-center justify-between">
+                        <div>
+                            <div class="font-jua text-xl text-amber-300">3단계 · 어려움</div>
+                            <div class="text-xs text-slate-300">5문제 / -10초</div>
+                        </div>
+                        <span class="font-jua text-2xl text-white">50초</span>
+                    </button>
+
+                    <button onclick="startGame(4)" class="p-4 rounded-2xl bg-rose-500/20 hover:bg-rose-500/35 border-2 border-rose-400/60 transition-all cursor-pointer text-left flex items-center justify-between">
+                        <div>
+                            <div class="font-jua text-xl text-rose-300">4단계 · 달인</div>
+                            <div class="text-xs text-slate-300">5문제 / -15초</div>
+                        </div>
+                        <span class="font-jua text-2xl text-white">45초</span>
+                    </button>
+                </div>
+
+                <div class="text-xs text-slate-400 flex items-center justify-center gap-3">
+                    <span>진행한 주제 수: <strong id="played-count" class="text-white">0</strong> / 100</span>
+                    <button onclick="resetHistory()" class="underline hover:text-rose-300 cursor-pointer">주제 기록 초기화</button>
+                </div>
+            </section>
+
+            <!-- 2. 게임 진행 화면 -->
+            <section id="screen-play" class="hidden">
+                <!-- 상태 바: 단계, 문제 번호, 남은 시간 -->
+                <div class="flex items-center justify-between gap-2 mb-4">
+                    <div class="flex items-center gap-2">
+                        <span id="badge-level" class="px-3 py-1 rounded-full bg-indigo-500/40 border border-indigo-300/40 text-xs font-bold text-indigo-100">1단계</span>
+                        <span id="badge-progress" class="px-3 py-1 rounded-full bg-white/10 text-xs font-bold text-slate-200">1 / 5</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm text-slate-300">⏱️</span>
+                        <span id="timer-text" class="font-jua text-2xl text-amber-300 min-w-[48px] text-right">60s</span>
+                    </div>
+                </div>
+
+                <!-- 타이머 프로그레스 바 -->
+                <div class="w-full h-3 bg-slate-800/80 rounded-full overflow-hidden mb-6 border border-white/10">
+                    <div id="timer-bar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-all duration-1000 linear" style="width: 100%"></div>
+                </div>
+
+                <!-- 주제 배지 -->
+                <div class="text-center mb-4">
+                    <div class="inline-block px-4 py-1.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-sm font-bold">
+                        오늘의 주제: <span id="topic-name" class="text-white text-base ml-1">과자</span>
+                    </div>
+                </div>
+
+                <!-- 초성 표시 박스 -->
+                <div id="chosung-display" class="chosung-box rounded-3xl py-8 px-4 text-center font-jua text-5xl sm:text-6xl text-white mb-5 shadow-inner select-all">
+                    ㅅㅇㄲ
+                </div>
+
+                <!-- 글자 수 & 피드백 -->
+                <div class="flex justify-between items-center text-sm text-slate-300 mb-3 px-1">
+                    <span id="length-hint">글자 수: 3글자</span>
+                    <span id="feedback-msg" class="font-bold min-h-[20px]"></span>
+                </div>
+
+                <!-- 정답 입력 폼 -->
+                <form onsubmit="submitAnswer(event)" class="flex gap-2 mb-4">
+                    <input
+                        id="answer-input"
+                        type="text"
+                        autocomplete="off"
+                        placeholder="정답을 입력하세요"
+                        class="flex-1 px-4 py-3.5 rounded-2xl bg-slate-900/80 border-2 border-indigo-400/40 focus:border-amber-300 focus:outline-none text-white text-lg font-bold placeholder-slate-500"
+                    >
+                    <button type="submit" class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-400 hover:to-purple-400 font-jua text-xl text-white shadow-lg cursor-pointer shrink-0">
+                        확인
+                    </button>
+                </form>
+
+                <!-- 보조 버튼 -->
+                <div class="flex items-center justify-between text-sm">
+                    <button onclick="skipQuestion()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer">
+                        패스하기 ⏭️
+                    </button>
+                    <button onclick="showStartScreen()" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-400 cursor-pointer">
+                        난이도 다시 선택
+                    </button>
+                </div>
+            </section>
+
+            <!-- 3. 결과 화면 -->
+            <section id="screen-result" class="hidden text-center animate-pop">
+                <div id="result-icon" class="text-6xl mb-3">🏆</div>
+                <h2 id="result-title" class="font-jua text-3xl sm:text-4xl text-amber-300 mb-2">게임 종료!</h2>
+                <p id="result-subtitle" class="text-slate-300 mb-5">주제: <strong class="text-white" id="result-topic"></strong></p>
+
+                <div class="grid grid-cols-3 gap-3 mb-6">
+                    <div class="bg-slate-900/60 rounded-2xl p-3 border border-white/10">
+                        <div class="text-xs text-slate-400">맞힌 개수</div>
+                        <div id="result-score" class="font-jua text-2xl text-emerald-300 mt-1">5 / 5</div>
+                    </div>
+                    <div class="bg-slate-900/60 rounded-2xl p-3 border border-white/10">
+                        <div class="text-xs text-slate-400">도전 단계</div>
+                        <div id="result-level" class="font-jua text-2xl text-sky-300 mt-1">1단계</div>
+                    </div>
+                    <div class="bg-slate-900/60 rounded-2xl p-3 border border-white/10">
+                        <div class="text-xs text-slate-400">남은 시간</div>
+                        <div id="result-time" class="font-jua text-2xl text-amber-300 mt-1">24초</div>
+                    </div>
+                </div>
+
+                <!-- 문제별 정답 요약 -->
+                <div id="result-list" class="bg-slate-900/50 rounded-2xl p-4 text-left space-y-2 mb-6 max-h-56 overflow-y-auto border border-white/10">
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <button onclick="startNextRandomSameLevel()" class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-900 font-jua text-xl cursor-pointer shadow-lg">
+                        새 주제로 바로 도전! 🔄
+                    </button>
+                    <button onclick="showStartScreen()" class="py-3.5 px-6 rounded-2xl bg-white/15 hover:bg-white/25 font-jua text-xl text-white cursor-pointer">
+                        난이도 선택
+                    </button>
+                </div>
+            </section>
+        </main>
+
+        <!-- 알림 토스트 (alert 대체) -->
+        <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-2xl bg-slate-900/95 border border-amber-300/70 text-amber-200 font-bold text-sm shadow-2xl opacity-0 pointer-events-none transition-opacity duration-300">
+        </div>
+    </div>
+
+    <script>
+        // --- 100가지 서로 다른 주제 및 문제 데이터 (각 주제당 5개 단어) ---
+        const TOPIC_BANK = [
+            { topic: "아이스크림", words: ["메로나", "월드콘", "바밤바", "수박바", "스크류바"] },
+            { topic: "과자", words: ["새우깡", "초코파이", "포카칩", "홈런볼", "맛동산"] },
+            { topic: "동물", words: ["호랑이", "코끼리", "기린", "다람쥐", "너구리"] },
+            { topic: "나라이름", words: ["대한민국", "프랑스", "브라질", "이탈리아", "캐나다"] },
+            { topic: "과일", words: ["사과", "바나나", "수박", "딸기", "포도"] },
+            { topic: "채소", words: ["당근", "양파", "브로콜리", "시금치", "파프리카"] },
+            { topic: "한식", words: ["김치찌개", "비빔밥", "불고기", "삼겹살", "된장찌개"] },
+            { topic: "분식", words: ["떡볶이", "김밥", "순대", "오뎅", "튀김"] },
+            { topic: "중식", words: ["짜장면", "짬뽕", "탕수육", "볶음밥", "깐풍기"] },
+            { topic: "일식", words: ["초밥", "라멘", "돈가스", "우동", "타코야키"] },
+            { topic: "양식", words: ["스파게티", "피자", "스테이크", "햄버거", "리조또"] },
+            { topic: "빵 종류", words: ["소보로빵", "단팥빵", "식빵", "크루아상", "바게트"] },
+            { topic: "음료수", words: ["콜라", "사이다", "오렌지주스", "아메리카노", "식혜"] },
+            { topic: "커피 메뉴", words: ["카페라떼", "카푸치노", "바닐라라떼", "에스프레소", "마키아또"] },
+            { topic: "라면", words: ["신라면", "진라면", "짜파게티", "너구리", "불닭볶음면"] },
+            { topic: "치킨 브랜드", words: ["비비큐", "교촌치킨", "네네치킨", "굽네치킨", "처갓집"] },
+            { topic: "패스트푸드", words: ["맥도날드", "롯데리아", "버거킹", "맘스터치", "서브웨이"] },
+            { topic: "스포츠", words: ["축구", "야구", "농구", "배구", "테니스"] },
+            { topic: "올림픽 종목", words: ["양궁", "태권도", "수영", "펜싱", "배드민턴"] },
+            { topic: "대한민국 도시", words: ["서울", "부산", "대구", "인천", "광주"] },
+            { topic: "유럽 도시", words: ["파리", "런던", "로마", "베를린", "마드리드"] },
+            { topic: "세계 수도", words: ["도쿄", "워싱턴", "베이징", "방콕", "싱가포르"] },
+            { topic: "바다 생물", words: ["돌고래", "고래", "오징어", "해파리", "불가사리"] },
+            { topic: "곤충", words: ["무당벌레", "사마귀", "장수풍뎅이", "잠자리", "나비"] },
+            { topic: "새(조류)", words: ["참새", "비둘기", "독수리", "부엉이", "펭귄"] },
+            { topic: "공룡", words: ["티라노사우루스", "트리케라톱스", "브라키오사우루스", "스테고사우루스", "벨로키랍토르"] },
+            { topic: "꽃 이름", words: ["장미", "해바라기", "진달래", "개나리", "튤립"] },
+            { topic: "나무 이름", words: ["소나무", "은행나무", "단풍나무", "벚나무", "대나무"] },
+            { topic: "색깔", words: ["빨간색", "파란색", "노란색", "초록색", "보라색"] },
+            { topic: "계절/날씨", words: ["소나기", "무지개", "태풍", "함박눈", "황사"] },
+            { topic: "학용품", words: ["연필", "지우개", "볼펜", "가위", "자"] },
+            { topic: "학교 과목", words: ["국어", "수학", "영어", "과학", "사회"] },
+            { topic: "직업", words: ["선생님", "의사", "소방관", "경찰관", "요리사"] },
+            { topic: "교통수단", words: ["자동차", "지하철", "비행기", "기차", "자전거"] },
+            { topic: "가구", words: ["침대", "책상", "의자", "소파", "장롱"] },
+            { topic: "가전제품", words: ["냉장고", "세탁기", "에어컨", "청소기", "전자레인지"] },
+            { topic: "주방용품", words: ["프라이팬", "냄비", "도마", "국자", "숟가락"] },
+            { topic: "욕실용품", words: ["칫솔", "치약", "샴푸", "비누", "수건"] },
+            { topic: "옷/의류", words: ["청바지", "티셔츠", "코트", "패딩", "원피스"] },
+            { topic: "신발", words: ["운동화", "구두", "슬리퍼", "장화", "샌들"] },
+            { topic: "악기", words: ["피아노", "기타", "바이올린", "드럼", "플룻"] },
+            { topic: "국악기", words: ["가야금", "장구", "북", "대금", "해금"] },
+            { topic: "신체 부위", words: ["눈썹", "손가락", "발목", "팔꿈치", "어깨"] },
+            { topic: "감정 표현", words: ["행복", "기쁨", "슬픔", "분노", "설렘"] },
+            { topic: "가족 호칭", words: ["할머니", "할아버지", "이모", "삼촌", "사촌"] },
+            { topic: "동화 제목", words: ["신데렐라", "백설공주", "인어공주", "피노키오", "흥부와놀부"] },
+            { topic: "전래동화", words: ["콩쥐팥쥐", "토끼와거북이", "해님달님", "선녀와나무꾼", "혹부리영감"] },
+            { topic: "한국 영화", words: ["기생충", "명량", "극한직업", "부산행", "베테랑"] },
+            { topic: "디즈니/픽사", words: ["겨울왕국", "토이스토리", "라이온킹", "알라딘", "주토피아"] },
+            { topic: "조선 시대 왕", words: ["세종대왕", "정조", "영조", "태조", "광해군"] },
+            { topic: "위인", words: ["이순신", "김구", "유관순", "장영실", "신사임당"] },
+            { topic: "태양계 행성", words: ["수성", "금성", "지구", "화성", "목성"] },
+            { topic: "우주 관련", words: ["은하수", "블랙홀", "인공위성", "별똥별", "우주선"] },
+            { topic: "지형/자연", words: ["백두산", "한라산", "제주도", "울릉도", "독도"] },
+            { topic: "명절/기념일", words: ["설날", "추석", "어린이날", "한글날", "크리스마스"] },
+            { topic: "놀이공원", words: ["에버랜드", "롯데월드", "서울랜드", "회전목마", "롤러코스터"] },
+            { topic: "취미 활동", words: ["독서", "등산", "낚시", "사진촬영", "요리"] },
+            { topic: "보드게임", words: ["부루마불", "할리갈리", "젠가", "루미큐브", "체스"] },
+            { topic: "민속놀이", words: ["윷놀이", "제기차기", "연날리기", "팽이치기", "줄다리기"] },
+            { topic: "초콜릿/사탕", words: ["가나초콜릿", "페레로로쉐", "마이쮸", "새콤달콤", "츄파춥스"] },
+            { topic: "떡 종류", words: ["인절미", "송편", "가래떡", "백설기", "시루떡"] },
+            { topic: "생선/해산물", words: ["고등어", "갈치", "연어", "새우", "전복"] },
+            { topic: "견과류", words: ["아몬드", "호두", "땅콩", "캐슈넛", "피스타치오"] },
+            { topic: "반찬", words: ["계란말이", "멸치볶음", "오징어채", "장조림", "콩나물무침"] },
+            { topic: "국/찌개", words: ["미역국", "부대찌개", "순두부찌개", "육개장", "설렁탕"] },
+            { topic: "자동차 브랜드", words: ["현대", "기아", "제네시스", "벤츠", "테슬라"] },
+            { topic: "스마트폰 앱", words: ["카카오톡", "유튜브", "인스타그램", "네이버", "넷플릭스"] },
+            { topic: "컴퓨터 용어", words: ["키보드", "마우스", "모니터", "노트북", "프린터"] },
+            { topic: "장소", words: ["도서관", "병원", "우체국", "은행", "백화점"] },
+            { topic: "문방구 간식", words: ["아폴로", "쫀드기", "달고나", "밭두렁", "차카니"] },
+            { topic: "사자성어", words: ["일석이조", "금상첨화", "유비무환", "동문서답", "청출어람"] },
+            { topic: "세계 랜드마크", words: ["에펠탑", "피라미드", "자유의여신상", "만리장성", "콜로세움"] },
+            { topic: "한국 관광지", words: ["경복궁", "남산타워", "해운대", "불국사", "전주한옥마을"] },
+            { topic: "캠핑 용품", words: ["텐트", "침낭", "랜턴", "버너", "아이스박스"] },
+            { topic: "여름 관련", words: ["선풍기", "물놀이", "튜브", "빙수", "매미"] },
+            { topic: "겨울 관련", words: ["눈사람", "목도리", "붕어빵", "군고구마", "스키장"] },
+            { topic: "봄 관련", words: ["벚꽃", "나들이", "소풍", "봄비", "새싹"] },
+            { topic: "가을 관련", words: ["단풍", "낙엽", "코스모스", "독서", "수확"] },
+            { topic: "강아지 품종", words: ["푸들", "말티즈", "진돗개", "골든리트리버", "포메라니안"] },
+            { topic: "고양이 품종", words: ["코리안숏헤어", "러시안블루", "페르시안", "샴", "스코티시폴드"] },
+            { topic: "화폐 단위", words: ["원", "달러", "유로", "엔", "파운드"] },
+            { topic: "도구/공구", words: ["망치", "드라이버", "톱", "펜치", "스패너"] },
+            { topic: "악세서리", words: ["반지", "목걸이", "귀걸이", "팔찌", "시계"] },
+            { topic: "별자리", words: ["사자자리", "물병자리", "전갈자리", "처녀자리", "쌍둥이자리"] },
+            { topic: "화장품", words: ["스킨", "로션", "선크림", "립밤", "마스크팩"] },
+            { topic: "스포츠 스타", words: ["손흥민", "김연아", "박지성", "류현진", "이상혁"] },
+            { topic: "가수", words: ["아이유", "임영웅", "방탄소년단", "뉴진스", "블랙핑크"] },
+            { topic: "디저트", words: ["마카롱", "케이크", "와플", "티라미수", "푸딩"] },
+            { topic: "샐러드/드레싱", words: ["양상추", "토마토", "올리브", "오리엔탈", "발사믹"] },
+            { topic: "빵집/카페 브랜드", words: ["파리바게뜨", "뚜레쥬르", "스타벅스", "이디야", "투썸플레이스"] },
+            { topic: "마트/편의점", words: ["이마트", "홈플러스", "롯데마트", "세븐일레븐", "지에스이십오"] },
+            { topic: "문구/캐릭터", words: ["카카오프렌즈", "뽀로로", "피카츄", "헬로키티", "시나모롤"] },
+            { topic: "만화/애니", words: ["짱구는못말려", "도라에몽", "명탐정코난", "원피스", "슬램덩크"] },
+            { topic: "노래 장르", words: ["발라드", "댄스", "힙합", "트로트", "재즈"] },
+            { topic: "영화 장르", words: ["액션", "코미디", "로맨스", "공포", "판타지"] },
+            { topic: "병원 진료과", words: ["내과", "외과", "치과", "안과", "이비인후과"] },
+            { topic: "우산/비 관련", words: ["장화", "우비", "빗방울", "웅덩이", "먹구름"] },
+            { topic: "학교 시설", words: ["교실", "운동장", "급식실", "보건실", "강당"] },
+            { topic: "건강/운동", words: ["달리기", "줄넘기", "팔굽혀펴기", "요가", "스트레칭"] },
+            { topic: "우리말 의태어", words: ["반짝반짝", "살랑살랑", "엉금엉금", "아장아장", "두근두근"] }
+        ];
+
+        // --- 한글 초성 추출 함수 ---
+        const CHOSUNG_LIST = [
+            "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ",
+            "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"
+        ];
+
+        function getChosung(str) {
+            let result = "";
+            for (let i = 0; i < str.length; i++) {
+                const code = str.charCodeAt(i);
+                if (code >= 0xAC00 && code <= 0xD7A3) {
+                    const index = Math.floor((code - 0xAC00) / 588);
+                    result += CHOSUNG_LIST[index];
+                } else {
+                    result += str[i];
+                }
+            }
+            return result;
+        }
+
+        // --- 중복 방지 주제 관리 (localStorage) ---
+        const STORAGE_KEY = 'chosung_used_topics_v1';
+
+        function getUsedTopics() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+                return Array.isArray(saved) ? saved : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function saveUsedTopics(arr) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+            updateTopicCountUI();
+        }
+
+        function updateTopicCountUI() {
+            const used = getUsedTopics();
+            const remaining = Math.max(0, TOPIC_BANK.length - used.length);
+            document.getElementById('remaining-topics-badge').textContent = `${remaining} / ${TOPIC_BANK.length}`;
+            document.getElementById('played-count').textContent = used.length;
+        }
+
+        function pickUniqueRandomTopic() {
+            let used = getUsedTopics();
+            // 100개를 모두 사용했으면 초기화
+            if (used.length >= TOPIC_BANK.length) {
+                used = [];
+                showToast("🎉 100개 주제를 모두 완료했어요! 처음부터 다시 시작합니다.");
+            }
+            const availableIndices = TOPIC_BANK
+                .map((_, idx) => idx)
+                .filter(idx => !used.includes(idx));
+
+            const chosenIndex = availableIndices[Math.floor(Math.random() * availableIndices.length)];
+            used.push(chosenIndex);
+            saveUsedTopics(used);
+            return TOPIC_BANK[chosenIndex];
+        }
+
+        window.resetHistory = function() {
+            saveUsedTopics([]);
+            showToast("주제 기록이 초기화되었어요! (100 / 100)");
+        };
+
+        // --- 게임 상태 변수 ---
+        let currentLevel = 1;
+        let currentTopicObj = null;
+        let currentQuestions = []; // { word, chosung, status: 'pending'|'correct'|'skip' }
+        let currentIndex = 0;
+        let totalTime = 60;
+        let timeLeft = 60;
+        let timerInterval = null;
+        let score = 0;
+
+        // UI 요소 참조
+        const screenStart = document.getElementById('screen-start');
+        const screenPlay = document.getElementById('screen-play');
+        const screenResult = document.getElementById('screen-result');
+        const answerInput = document.getElementById('answer-input');
+        const chosungDisplay = document.getElementById('chosung-display');
+        const feedbackMsg = document.getElementById('feedback-msg');
+        const timerText = document.getElementById('timer-text');
+        const timerBar = document.getElementById('timer-bar');
+        const toastEl = document.getElementById('toast');
+        let toastTimer = null;
+
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.remove('opacity-0');
+            toastEl.classList.add('opacity-100');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastEl.classList.remove('opacity-100');
+                toastEl.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        window.showStartScreen = function() {
+            clearInterval(timerInterval);
+            screenStart.classList.remove('hidden');
+            screenPlay.classList.add('hidden');
+            screenResult.classList.add('hidden');
+            updateTopicCountUI();
+        };
+
+        window.startGame = function(level) {
+            currentLevel = level;
+            // 1단계: 60초, 2단계: 55초, 3단계: 50초, 4단계: 45초
+            totalTime = 60 - (level - 1) * 5;
+            timeLeft = totalTime;
+            score = 0;
+            currentIndex = 0;
+
+            currentTopicObj = pickUniqueRandomTopic();
+            // 5문제 순서 섞기
+            const shuffled = [...currentTopicObj.words].sort(() => Math.random() - 0.5).slice(0, 5);
+            currentQuestions = shuffled.map(w => ({
+                word: w,
+                chosung: getChosung(w),
+                status: 'pending'
+            }));
+
+            document.getElementById('badge-level').textContent = `${level}단계`;
+            document.getElementById('topic-name').textContent = currentTopicObj.topic;
+
+            screenStart.classList.add('hidden');
+            screenResult.classList.add('hidden');
+            screenPlay.classList.remove('hidden');
+
+            renderQuestion();
+            startTimer();
+        };
+
+        window.startNextRandomSameLevel = function() {
+            startGame(currentLevel);
+        };
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            updateTimerUI();
+            timerInterval = setInterval(() => {
+                timeLeft -= 1;
+                updateTimerUI();
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    endGame(true);
+                }
+            }, 1000);
+        }
+
+        function updateTimerUI() {
+            timerText.textContent = `${Math.max(0, timeLeft)}s`;
+            const pct = Math.max(0, (timeLeft / totalTime) * 100);
+            timerBar.style.width = `${pct}%`;
+            if (timeLeft <= 10) {
+                timerText.classList.add('text-rose-400');
+                timerText.classList.remove('text-amber-300');
+            } else {
+                timerText.classList.remove('text-rose-400');
+                timerText.classList.add('text-amber-300');
+            }
+        }
+
+        function renderQuestion() {
+            const q = currentQuestions[currentIndex];
+            document.getElementById('badge-progress').textContent = `${currentIndex + 1} / 5`;
+            chosungDisplay.textContent = q.chosung;
+            document.getElementById('length-hint').textContent = `글자 수: ${q.word.length}글자`;
+            feedbackMsg.textContent = "";
+            answerInput.value = "";
+            answerInput.focus();
+        }
+
+        window.submitAnswer = function(e) {
+            e.preventDefault();
+            const q = currentQuestions[currentIndex];
+            const userVal = answerInput.value.replace(/\s+/g, '');
+            const correctVal = q.word.replace(/\s+/g, '');
+
+            if (!userVal) return;
+
+            if (userVal === correctVal) {
+                q.status = 'correct';
+                score += 1;
+                feedbackMsg.textContent = "정답! 🎉";
+                feedbackMsg.className = "font-bold text-emerald-300";
+                currentIndex += 1;
+                if (currentIndex >= currentQuestions.length) {
+                    clearInterval(timerInterval);
+                    setTimeout(() => endGame(false), 300);
+                } else {
+                    setTimeout(renderQuestion, 300);
+                }
+            } else {
+                feedbackMsg.textContent = "다시 생각해보세요! ❌";
+                feedbackMsg.className = "font-bold text-rose-400";
+                chosungDisplay.classList.remove('animate-shake');
+                void chosungDisplay.offsetWidth; // 리플로우 트리거
+                chosungDisplay.classList.add('animate-shake');
+                answerInput.select();
+            }
+        };
+
+        window.skipQuestion = function() {
+            currentQuestions[currentIndex].status = 'skip';
+            currentIndex += 1;
+            if (currentIndex >= currentQuestions.length) {
+                clearInterval(timerInterval);
+                endGame(false);
+            } else {
+                renderQuestion();
+            }
+        };
+
+        function endGame(isTimeout) {
+            screenPlay.classList.add('hidden');
+            screenResult.classList.remove('hidden');
+
+            const resultIcon = document.getElementById('result-icon');
+            const resultTitle = document.getElementById('result-title');
+            if (isTimeout) {
+                resultIcon.textContent = "⏰";
+                resultTitle.textContent = "시간 초과!";
+            } else if (score === 5) {
+                resultIcon.textContent = "🏆";
+                resultTitle.textContent = "퍼펙트 클리어!";
+            } else {
+                resultIcon.textContent = "👏";
+                resultTitle.textContent = "도전 완료!";
+            }
+
+            document.getElementById('result-topic').textContent = currentTopicObj.topic;
+            document.getElementById('result-score').textContent = `${score} / 5`;
+            document.getElementById('result-level').textContent = `${currentLevel}단계`;
+            document.getElementById('result-time').textContent = `${Math.max(0, timeLeft)}초`;
+
+            const listEl = document.getElementById('result-list');
+            listEl.innerHTML = currentQuestions.map((q, idx) => {
+                const badge = q.status === 'correct'
+                    ? '<span class="text-emerald-300 font-bold">⭕ 정답</span>'
+                    : q.status === 'skip'
+                        ? '<span class="text-amber-300 font-bold">⏭️ 패스</span>'
+                        : '<span class="text-rose-400 font-bold">⏰ 미풀이</span>';
+                return `
+                    <div class="flex items-center justify-between text-sm py-1.5 border-b border-white/10 last:border-b-0">
+                        <div>
+                            <span class="text-slate-400 mr-2">${idx + 1}.</span>
+                            <span class="text-indigo-200 mr-2 font-bold">${q.chosung}</span>
+                            <span class="text-white font-bold">→ ${q.word}</span>
+                        </div>
+                        ${badge}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 초기 실행
+        window.onload = function() {
+            updateTopicCountUI();
+        };
+    </script>
+</body>
+</html>
